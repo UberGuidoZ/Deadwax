@@ -40,8 +40,31 @@ export function escapeQuery(text) {
   return String(text).replace(/[\\+\-!(){}[\]^"~*?:/]|&&|\|\|/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+// Spam: the open "Community audio" upload area attracts cracked-software and
+// keygen ads filed as audio. They are kept out of every search twice: in the
+// query itself, and again by title/identifier when results come back.
+const SPAM_PHRASES = [
+  'with crack', 'full crack', 'crack with', 'crack free', 'crack download', 'crack activation',
+  'crack keygen', 'crack serial', 'crack license', 'crack latest', 'crack full', 'crack for',
+  'keygen', 'serial key', 'license key', 'licence key', 'activation key', 'activation code',
+  'registration key', 'registration code', 'product key', 'license code', 'pre-activated',
+  'mod apk', 'apk download', 'offline installer', 'full version download', 'free download for pc',
+];
+const SPAM_CLAUSE = `NOT (${['title', 'identifier'].map(f =>
+  `${f}:(${SPAM_PHRASES.map(s => (s.includes(' ') ? `"${s}"` : s)).join(' OR ')})`).join(' OR ')})`;
+const SPAM_RE = new RegExp(`(^|[^a-z])(${SPAM_PHRASES.map(s => s.replace(/[- ]/g, '[-_ ]?')).join('|')})([^a-z]|$)`, 'i');
+
+// Only items the Archive lists a streamable audio format for. Spam uploads
+// have none, so this catches them however they are worded.
+const HAS_AUDIO = `format:(${AUDIO_FORMATS.map(f => `"${f}"`).join(' OR ')})`;
+
+/** True for items that look like software spam rather than music. */
+export function isSpam(d) {
+  return SPAM_RE.test(`${d.title || ''} ${d.id || ''}`.replace(/[_-]+/g, ' '));
+}
+
 export async function search(q, { rows = 48, page = 1, sort = 'downloads desc' } = {}) {
-  const p = new URLSearchParams({ q, rows, page, output: 'json' });
+  const p = new URLSearchParams({ q: `(${q}) AND ${HAS_AUDIO} AND ${SPAM_CLAUSE}`, rows, page, output: 'json' });
   SEARCH_FIELDS.forEach(f => p.append('fl[]', f));
   if (sort) p.append('sort[]', sort);
   const url = `${IA}/advancedsearch.php?${p}`;
@@ -51,7 +74,7 @@ export async function search(q, { rows = 48, page = 1, sort = 'downloads desc' }
     return r.json();
   }).then(j => ({
     total: j.response?.numFound ?? 0,
-    docs: (j.response?.docs ?? []).map(normalizeDoc),
+    docs: (j.response?.docs ?? []).map(normalizeDoc).filter(d => !isSpam(d)),
   }));
   searchCache.set(url, job);
   job.catch(() => searchCache.delete(url));

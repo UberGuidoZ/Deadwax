@@ -313,6 +313,18 @@ async function viewItem(id) {
   let it;
   try { it = await api.item(id); }
   catch (e) { return fail(main.querySelector('.wrap'), e); }
+  if (api.isSpam(it) || !it.tracks.length) {
+    const spam = api.isSpam(it);
+    main.innerHTML = `<section class="band"><div class="wrap"><div class="empty">
+      <h2>${spam ? 'That’s not a record' : 'Nothing to play here'}</h2>
+      <p>${spam ? 'This upload is filed as audio on the Archive, but it’s a software ad, not music. Deadwax leaves those off the shelves.'
+        : 'The Archive has no streamable audio for this item, so Deadwax can’t play it.'}</p>
+      <div class="row" style="justify-content:center">
+        <a class="btn" href="#/browse">Back to browsing</a>
+        ${spam ? '' : `<a class="btn" href="${api.detailsUrl(id)}" rel="noopener">See it on archive.org</a>`}
+      </div></div></div></section>`;
+    return;
+  }
   const resume = store.resumeFor(id);
   const coll = it.collection.find(c => COLLECTIONS[c]);
   const facts = [
