@@ -188,4 +188,5 @@ h3{font-size:17px;font-stretch:85%;font-weight:750;line-height:1.2}
 }
 .foot{padding:32px max(5vw,16px) 48px;color:var(--soft);font-size:14px;border-top:1px solid var(--line);margin-top:48px}
 .foot p{max-width:70ch;margin:0}
+.foot .credit{margin-top:12px;color:var(--ink);font-weight:600}
 #np .disc{width:min(100%,340px);margin-top:20px;justify-self:start}
