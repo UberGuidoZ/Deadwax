@@ -179,7 +179,7 @@ async function viewRadio(id) {
   const idx = STATIONS.indexOf(s);
   main.innerHTML = `<section class="band"><div class="wrap">
     <h1>Radio</h1>
-    <p class="muted" style="max-width:60ch">Every station plays a fixed schedule, so anyone tuned in hears the same record at the same moment. Turn the dial.</p>
+    <p class="muted">Every station plays a fixed schedule, so anyone tuned in hears the same record at the same moment. Turn the dial.</p>
     <div class="dial" role="group" aria-label="Stations"><div class="dial-track">
       <div class="dial-ticks"></div>
       ${STATIONS.map((st, i) => `<button style="left:${4 + (i / (STATIONS.length - 1)) * 92}%" data-dial="${esc(st.id)}" aria-current="${st === s}" title="${esc(st.name)}">${esc(st.freq)}</button>`).join('')}
@@ -377,7 +377,7 @@ async function viewCrate(shared) {
   let items = mine ? store.get('crate') : shared.map(id => ({ id, title: id, creator: '' }));
   main.innerHTML = `<section class="band"><div class="wrap crate">
     <h1>${mine ? 'Your crate' : 'A crate someone shared'}</h1>
-    <p class="muted" style="max-width:60ch">${mine ? 'Records you saved. Play them as a station, export a playlist, or send the link to a friend; it carries the whole crate.' : 'Tune in to play it as a station, or keep the records in your own crate.'}</p>
+    <p class="muted">${mine ? 'Records you saved. Play them as a station, export a playlist, or send the link to a friend; it carries the whole crate.' : 'Tune in to play it as a station, or keep the records in your own crate.'}</p>
     <div class="row" style="margin:18px 0" id="crate-actions"></div>
     <ul id="crate-list"></ul>
     ${mine ? '<div class="share"><label class="sr" for="share">Share link</label><input id="share" readonly><button class="btn" id="copy">Copy link</button></div>' : ''}
