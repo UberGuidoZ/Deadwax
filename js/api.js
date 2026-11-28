@@ -1,0 +1,130 @@
+// Thin client for the Internet Archive's public APIs.
+// Both advancedsearch and metadata send CORS headers, so this runs in any browser.
+
+const IA = 'https://archive.org';
+const AUDIO_FORMATS = ['VBR MP3', 'MP3', '128Kbps MP3', '64Kbps MP3', 'Ogg Vorbis'];
+const SEARCH_FIELDS = ['identifier', 'title', 'creator', 'year', 'date', 'downloads', 'collection', 'subject'];
+
+let fetcher = (...a) => fetch(...a);
+export function setFetcher(f) { fetcher = f; }
+
+const metaCache = new Map();
+const searchCache = new Map();
+
+export const thumb = id => `${IA}/services/img/${encodeURIComponent(id)}`;
+export const detailsUrl = id => `${IA}/details/${encodeURIComponent(id)}`;
+export const fileUrl = (id, name) =>
+  `${IA}/download/${encodeURIComponent(id)}/${name.split('/').map(encodeURIComponent).join('/')}`;
+
+export function first(v) { return Array.isArray(v) ? v[0] : v; }
+export function list(v) { return v == null ? [] : Array.isArray(v) ? v : [v]; }
+
+/** "06:36" | "1:02:03" | "396.52" -> seconds (0 when unknown) */
+export function parseLength(v) {
+  if (v == null || v === '') return 0;
+  const s = String(v).trim();
+  if (s.includes(':')) return s.split(':').reduce((acc, p) => acc * 60 + (parseFloat(p) || 0), 0);
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function fmtTime(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return '–:––';
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(s).padStart(2, '0')}`;
+}
+
+/** Free text from the user, made safe to drop inside a Lucene query. */
+export function escapeQuery(text) {
+  return String(text).replace(/[\\+\-!(){}[\]^"~*?:/]|&&|\|\|/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export async function search(q, { rows = 48, page = 1, sort = 'downloads desc' } = {}) {
+  const p = new URLSearchParams({ q, rows, page, output: 'json' });
+  SEARCH_FIELDS.forEach(f => p.append('fl[]', f));
+  if (sort) p.append('sort[]', sort);
+  const url = `${IA}/advancedsearch.php?${p}`;
+  if (searchCache.has(url)) return searchCache.get(url);
+  const job = fetcher(url).then(r => {
+    if (!r.ok) throw new Error(`Archive search failed (${r.status})`);
+    return r.json();
+  }).then(j => ({
+    total: j.response?.numFound ?? 0,
+    docs: (j.response?.docs ?? []).map(normalizeDoc),
+  }));
+  searchCache.set(url, job);
+  job.catch(() => searchCache.delete(url));
+  return job;
+}
+
+function normalizeDoc(d) {
+  return {
+    id: d.identifier,
+    title: first(d.title) || d.identifier,
+    creator: list(d.creator).join(', '),
+    year: d.year ? String(first(d.year)) : (first(d.date) || '').slice(0, 4),
+    downloads: d.downloads || 0,
+    collection: list(d.collection),
+    subject: list(d.subject),
+  };
+}
+
+/** Pick one playable rendition and return its tracks in order. */
+export function pickTracks(files = [], id) {
+  const audio = files.filter(f => f.name && !/(_sample|_spectrogram)/i.test(f.name));
+  for (const fmt of AUDIO_FORMATS) {
+    const set = audio.filter(f => f.format === fmt);
+    if (!set.length) continue;
+    return set
+      .map(f => ({
+        id,
+        file: f.name,
+        title: f.title || f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+        track: parseInt(String(f.track || '').split('/')[0], 10) || 0,
+        length: parseLength(f.length),
+        creator: f.creator || f.artist || '',
+      }))
+      .sort((a, b) => (a.track || 1e9) - (b.track || 1e9) || a.file.localeCompare(b.file, undefined, { numeric: true }));
+  }
+  return [];
+}
+
+export async function item(id) {
+  if (metaCache.has(id)) return metaCache.get(id);
+  const job = fetcher(`${IA}/metadata/${encodeURIComponent(id)}`).then(r => {
+    if (!r.ok) throw new Error(`Couldn't load ${id} (${r.status})`);
+    return r.json();
+  }).then(j => {
+    if (!j || !j.metadata) throw new Error(`No item called “${id}” on the Archive`);
+    const m = j.metadata;
+    const tracks = pickTracks(j.files, id);
+    const creator = list(m.creator).join(', ');
+    tracks.forEach(t => { if (!t.creator) t.creator = creator; t.album = first(m.title) || id; });
+    return {
+      id,
+      title: first(m.title) || id,
+      creator,
+      date: first(m.date) || first(m.year) || '',
+      year: String(first(m.year) || first(m.date) || '').slice(0, 4),
+      description: list(m.description).join('\n\n'),
+      collection: list(m.collection),
+      subject: list(m.subject).flatMap(s => String(s).split(/\s*;\s*/)).filter(Boolean),
+      venue: first(m.venue) || first(m.coverage) || '',
+      label: first(m.publisher) || first(m['label']) || '',
+      mediatype: m.mediatype,
+      tracks,
+      duration: tracks.reduce((s, t) => s + t.length, 0),
+    };
+  });
+  metaCache.set(id, job);
+  job.catch(() => metaCache.delete(id));
+  return job;
+}
+
+/** Accepts an identifier or any archive.org details/download/embed link. */
+export function parseArchiveLink(text) {
+  const s = String(text || '').trim();
+  const m = s.match(/archive\.org\/(?:details|download|embed|metadata)\/([^/?#\s]+)/i);
+  return m ? decodeURIComponent(m[1]) : null;
+}
