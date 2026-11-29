@@ -1,7 +1,7 @@
 // Everything personal lives in this browser's localStorage. No accounts, no server.
 
 const KEY = 'deadwax:v1';
-const blank = () => ({ crate: [], history: [], volume: 0.9, view: 'grid' });
+const blank = () => ({ crate: [], history: [], volume: 0.9, view: 'grid', autoplay: true });
 
 let state = load();
 const listeners = new Set();

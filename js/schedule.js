@@ -13,7 +13,7 @@ const PREFETCH = 24;          // live fallback: records to request at once
 
 // Shown on a station's page, under its description.
 const NOTE_78 = 'Drawn from 78s of the era, so the odd spoken-word record (a language lesson, a speech, a recitation) can come up between songs.';
-const NOTE_COMMUNITY = 'Community uploads marked with a Creative Commons license. Each license is set by whoever uploaded it, and the files are hosted by the Internet Archive; nobody reviews them first, so this station may play anything.';
+export const NOTE_COMMUNITY = 'Community uploads marked with a Creative Commons license. Each license is set by whoever uploaded it, and the files are hosted by the Internet Archive; nobody reviews them first, so this may include anything.';
 
 const curated = [
   { id: 'shellac', name: 'Shellac Hour', blurb: 'Sides from the Great 78 Project, crackle and all.', q: 'collection:georgeblood', note: NOTE_78 },

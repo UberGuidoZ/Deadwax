@@ -97,3 +97,12 @@ test('searches include Live Music Archive recordings (mediatype "etree")', () =>
   assert.match(api.MUSIC, /mediatype:audio/);
   assert.match(api.MUSIC, /mediatype:etree/);
 });
+
+test('license links get readable names', () => {
+  assert.equal(api.licenseLabel('https://creativecommons.org/licenses/by-nc-sa/4.0/'), 'CC BY-NC-SA 4.0');
+  assert.equal(api.licenseLabel('http://creativecommons.org/licenses/by/3.0/us/'), 'CC BY 3.0');
+  assert.equal(api.licenseLabel('https://creativecommons.org/publicdomain/zero/1.0/'), 'CC0 (public domain dedication)');
+  assert.equal(api.licenseLabel('http://creativecommons.org/publicdomain/mark/1.0/'), 'Public domain');
+  assert.equal(api.licenseLabel('https://example.com/terms'), 'See license');
+  assert.equal(api.licenseLabel(''), '');
+});

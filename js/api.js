@@ -142,6 +142,8 @@ export async function item(id) {
       subject: list(m.subject).flatMap(s => String(s).split(/\s*;\s*/)).filter(Boolean),
       venue: first(m.venue) || first(m.coverage) || '',
       label: first(m.publisher) || first(m['label']) || '',
+      licenseUrl: first(m.licenseurl) || '',
+      rights: first(m.rights) || '',
       mediatype: m.mediatype,
       tracks,
       duration: tracks.reduce((s, t) => s + t.length, 0),
@@ -150,6 +152,24 @@ export async function item(id) {
   metaCache.set(id, job);
   job.catch(() => metaCache.delete(id));
   return job;
+}
+
+/**
+ * A readable name for a license link, e.g.
+ * https://creativecommons.org/licenses/by-nc-sa/4.0/ -> "CC BY-NC-SA 4.0".
+ * Unknown links come back as "See license" so the link still shows.
+ */
+export function licenseLabel(url) {
+  const u = String(url || '').trim();
+  if (!u) return '';
+  let m = u.match(/creativecommons\.org\/licenses\/([a-z-]+)\/(\d+(?:\.\d+)?)/i);
+  if (m) return `CC ${m[1].toUpperCase()} ${m[2]}`;
+  m = u.match(/creativecommons\.org\/licenses\/([a-z-]+)/i);
+  if (m) return `CC ${m[1].toUpperCase()}`;
+  if (/creativecommons\.org\/publicdomain\/zero/i.test(u)) return 'CC0 (public domain dedication)';
+  if (/creativecommons\.org\/publicdomain\/mark/i.test(u)) return 'Public domain';
+  if (/gnu\.org\/licenses\/gpl/i.test(u)) return 'GNU GPL';
+  return 'See license';
 }
 
 /** Accepts an identifier or any archive.org details/download/embed link. */

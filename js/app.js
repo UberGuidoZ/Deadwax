@@ -1,5 +1,5 @@
 import * as api from './api.js';
-import { STATIONS, stationById, crateStation, guide, hash } from './schedule.js';
+import { STATIONS, stationById, crateStation, guide, hash, NOTE_COMMUNITY } from './schedule.js';
 import * as player from './player.js';
 import * as store from './store.js';
 
@@ -11,15 +11,21 @@ const clock = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minut
 
 /* ---------- catalog definitions ---------- */
 
+// Community audio is the Archive's open upload area: only uploads marked with a
+// Creative Commons license are shown from it, everywhere on the site.
+const COMMUNITY = '(collection:opensource_audio AND licenseurl:*creativecommons*)';
+// For searches across the whole Archive (like "More like this"): skip Community uploads without one.
+const NO_UNLICENSED = 'NOT (collection:opensource_audio AND NOT licenseurl:*creativecommons*)';
+
 export const COLLECTIONS = {
-  '': { name: 'All music', q: '(collection:78rpm OR collection:etree OR collection:netlabels OR collection:audio_music OR collection:opensource_audio)' },
+  '': { name: 'All music', q: `(collection:78rpm OR collection:etree OR collection:netlabels OR collection:audio_music OR ${COMMUNITY})` },
   georgeblood: { name: 'Great 78 Project', q: 'collection:georgeblood' },
   '78rpm': { name: '78 RPMs & cylinders', q: 'collection:78rpm' },
   etree: { name: 'Live Music Archive', q: 'collection:etree' },
   GratefulDead: { name: 'Grateful Dead', q: 'collection:GratefulDead' },
   netlabels: { name: 'Netlabels', q: 'collection:netlabels' },
   audio_music: { name: 'Music, arts & culture', q: 'collection:audio_music' },
-  opensource_audio: { name: 'Community audio', q: 'collection:opensource_audio' },
+  opensource_audio: { name: 'Community audio', q: COMMUNITY, note: NOTE_COMMUNITY },
 };
 const GENRES = ['jazz', 'blues', 'country', 'folk', 'gospel', 'classical', 'opera', 'dance', 'rock', 'electronic', 'ambient', 'experimental', 'hip hop', 'latin', 'polka', 'hawaiian'];
 const DECADES = [1890, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
@@ -223,10 +229,23 @@ async function viewRadio(id) {
   const dialBtn = main.querySelector('[data-dial][aria-current=true]');
   dialBtn?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
+  renderOnAir(s);
+}
+
+// The "now playing" half of a station page. It redraws itself when the
+// current record's time is up, and when the player moves on (see the
+// player's change handler), so the page never goes stale.
+let onAirTimer = 0;
+async function renderOnAir(s) {
+  clearTimeout(onAirTimer);
   const np = $('#np'), gl = $('#guide');
+  if (!np) return;
   try {
     const rows = await guide(s);
+    if ($('#np') !== np) return;   // the visitor moved to another page meanwhile
     const live = rows[0];
+    np.dataset.station = s.id;
+    np.dataset.item = live.item.id;
     np.innerHTML = `
       <p class="kicker"><span class="live-dot"></span>${esc(s.freq)} · ${esc(s.name)}</p>
       <h2 style="font-size:clamp(28px,3.6vw,44px)">${esc(live.item.title)}</h2>
@@ -247,7 +266,8 @@ async function viewRadio(id) {
       <div><a href="#/item/${encodeURIComponent(r.item.id)}">${esc(r.item.title)}</a><div class="small muted">${esc(r.item.creator || '')}${i === rows.length - 1 && i > 0 ? ' · opens the next hour' : ''}</div></div>
     </li>`).join('');
     syncDiscs();
-  } catch (e) { fail(np, e); gl.innerHTML = ''; }
+    onAirTimer = setTimeout(() => renderOnAir(s), Math.max(1000, live.end - Date.now() + 500));
+  } catch (e) { fail(np, e, () => renderOnAir(s)); gl.innerHTML = ''; }
 }
 
 function readParams() {
@@ -278,6 +298,7 @@ async function viewBrowse() {
       </div>
     </div>
     <div class="pills" role="group" aria-label="Genre">${GENRES.map(g => `<button class="pill" data-g="${g}" aria-pressed="${g === p.g}">${g}</button>`).join('')}</div>
+    ${COLLECTIONS[p.c || '']?.note ? `<p class="note-box small" style="margin:0 0 16px">${esc(COLLECTIONS[p.c].note)}</p>` : ''}
     <p class="total" id="total">&nbsp;</p>
     <div id="results" class="${view === 'list' ? 'list' : 'grid'}">${skeletons(12)}</div>
     <div class="row" style="justify-content:center;margin-top:28px"><button class="btn" id="more" hidden>Load more</button></div>
@@ -361,6 +382,10 @@ async function viewItem(id) {
     ['Date', esc(it.date)], ['Venue', esc(it.venue)], ['Label', esc(it.label)],
     ['Collection', coll && `<a href="#/browse?c=${coll}">${esc(COLLECTIONS[coll].name)}</a>`],
     ['Length', it.duration ? `${api.fmtTime(it.duration)} · ${it.tracks.length} tracks` : `${it.tracks.length} tracks`],
+    ['License', it.licenseUrl && /^https?:\/\//i.test(it.licenseUrl)
+      ? `<a href="${esc(it.licenseUrl)}" rel="noopener">${esc(api.licenseLabel(it.licenseUrl))}</a>`
+      : it.rights ? esc(it.rights.length > 120 ? it.rights.slice(0, 117) + '…' : it.rights)
+      : `Not stated · <a href="${api.detailsUrl(id)}" rel="noopener">check archive.org</a>`],
   ].filter(([, v]) => v);
   const desc = plain(it.description);
   main.innerHTML = `<section class="band"><div class="wrap">
@@ -392,16 +417,61 @@ async function viewItem(id) {
 
   const sim = $('#similar');
   try {
-    const by = it.creator ? `creator:("${api.escapeQuery(it.creator)}")` : '';
-    const about = it.subject[0] ? `subject:("${api.escapeQuery(it.subject[0])}")` : '';
-    let docs = [];
-    for (const q of [by, about].filter(Boolean)) {
-      const r = await api.search(`${q} AND ${api.MUSIC} AND NOT identifier:("${api.escapeQuery(id)}")`, { rows: 14 });
-      docs = r.docs.filter(d => d.id !== id);
-      if (docs.length >= 4) break;
-    }
+    const docs = await similarTo(it);
     sim.innerHTML = docs.map(d => recCard(d)).join('') || '<p class="muted">Nothing close enough on the shelves.</p>';
   } catch (e) { fail(sim, e, () => viewItem(id)); }
+}
+
+/** Records like this one: same artist first, then the same subject. */
+async function similarTo(it) {
+  const by = it.creator ? `creator:("${api.escapeQuery(it.creator)}")` : '';
+  const about = it.subject?.[0] ? `subject:("${api.escapeQuery(it.subject[0])}")` : '';
+  let docs = [];
+  for (const q of [by, about].filter(Boolean)) {
+    const r = await api.search(`${q} AND ${api.MUSIC} AND ${NO_UNLICENSED} AND NOT identifier:("${api.escapeQuery(it.id)}")`, { rows: 14 });
+    docs = r.docs.filter(d => d.id !== it.id);
+    if (docs.length >= 4) break;
+  }
+  return docs;
+}
+
+// ---- Keep playing when a record ends ----------------------------------
+// Next unplayed record in your crate if this one is in it; otherwise
+// something like it. Records already heard this visit are skipped.
+const heardThisVisit = new Set();
+async function nextRecordAfter(it) {
+  const crate = store.get('crate').map(c => c.id);
+  const at = crate.indexOf(it.id);
+  if (at >= 0) {
+    const next = crate.slice(at + 1).find(id => !heardThisVisit.has(id));
+    if (next) return { id: next, why: 'next in your crate' };
+  }
+  const full = it.subject ? it : await api.item(it.id).catch(() => it);
+  const pick = (await similarTo(full)).find(d => !heardThisVisit.has(d.id));
+  return pick ? { id: pick.id, why: 'something like it' } : null;
+}
+async function keepPlaying(it) {
+  if (!store.get('autoplay')) { toast('That’s the end of the record'); return; }
+  try {
+    for (let tries = 0; tries < 4; tries++) {
+      const next = await nextRecordAfter(it);
+      if (!next) break;
+      heardThisVisit.add(next.id);
+      const rec = await api.item(next.id).catch(() => null);
+      if (!rec || !rec.tracks.length || api.isSpam(rec)) continue;
+      if (player.now.mode !== 'record' || player.now.item?.id !== it.id) return;   // the listener chose something else meanwhile
+      toast(`Up next, ${next.why}: ${rec.title}`);
+      player.playItem(rec);
+      return;
+    }
+    toast('That’s the end of the record. Nothing else close enough to play.');
+  } catch { toast('That’s the end of the record'); }
+}
+function syncAutoplay() {
+  const b = $('#b-auto'), on = store.get('autoplay');
+  b.setAttribute('aria-pressed', on);
+  b.title = on ? 'Keep playing: on' : 'Keep playing: off';
+  b.setAttribute('aria-label', on ? 'Keep playing when a record ends: on' : 'Keep playing when a record ends: off');
 }
 
 function renderTracks(it) {
@@ -465,6 +535,7 @@ async function viewCrate(shared) {
 /* ---------- router ---------- */
 
 async function route() {
+  clearTimeout(onAirTimer);
   const [path] = location.hash.replace(/^#/, '').split('?');
   const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
   document.querySelectorAll('[data-nav]').forEach(a => a.toggleAttribute('aria-current', false));
@@ -550,6 +621,7 @@ function announce(n) {
 player.events.addEventListener('change', () => {
   const n = player.now;
   if (!n.item && !n.station) return;
+  if (n.mode === 'record' && n.item) heardThisVisit.add(n.item.id);
   announce(n);
   bar.hidden = false;
   bar.classList.toggle('playing', player.isPlaying());
@@ -567,6 +639,8 @@ player.events.addEventListener('change', () => {
   }
   syncDiscs();
   syncTune();
+  const np = $('#np');
+  if (n.mode === 'radio' && !n.loading && n.item && np?.dataset.station === n.station.id && np.dataset.item !== n.item.id) renderOnAir(n.station);
   if (n.item && location.hash.startsWith(`#/item/${encodeURIComponent(n.item.id)}`)) renderTracks(n.item);
   if (n.mode === 'radio') document.querySelectorAll('[data-station]').forEach(b => b.setAttribute('aria-current', b.dataset.station === n.station.id));
 });
@@ -579,7 +653,9 @@ player.events.addEventListener('time', e => {
 });
 player.events.addEventListener('error', e => toast(e.detail));
 player.events.addEventListener('blocked', () => toast('Press play to start the sound'));
-player.events.addEventListener('ended', () => toast('That’s the end of the record'));
+player.events.addEventListener('ended', e => keepPlaying(e.detail.item));
+$('#b-auto').onclick = () => { store.set('autoplay', !store.get('autoplay')); syncAutoplay(); toast(store.get('autoplay') ? 'Keep playing is on' : 'Keep playing is off'); };
+syncAutoplay();
 
 // Space plays/pauses; ← and → jump 10 seconds in a record (radio is always live).
 document.addEventListener('keydown', e => {
