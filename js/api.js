@@ -72,10 +72,12 @@ export async function search(q, { rows = 48, page = 1, sort = 'downloads desc' }
   const job = fetcher(url).then(r => {
     if (!r.ok) throw new Error(`Archive search failed (${r.status})`);
     return r.json();
-  }).then(j => ({
-    total: j.response?.numFound ?? 0,
-    docs: (j.response?.docs ?? []).map(normalizeDoc).filter(d => !isSpam(d)),
-  }));
+  }).then(j => {
+    const raw = (j.response?.docs ?? []).map(normalizeDoc);
+    const docs = raw.filter(d => !isSpam(d));
+    // fetched: how many the Archive sent (for paging); dropped: spam we removed (for counts)
+    return { total: j.response?.numFound ?? 0, docs, fetched: raw.length, dropped: raw.length - docs.length };
+  });
   searchCache.set(url, job);
   job.catch(() => searchCache.delete(url));
   return job;

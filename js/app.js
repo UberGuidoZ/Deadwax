@@ -47,6 +47,7 @@ const SHELVES = [
 
 const icons = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M12 6 5 13l1.4 1.4L11 9.8V20h2V9.8l4.6 4.6L19 13z"/></svg>',
@@ -96,7 +97,14 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
 }
-const fail = (where, e) => { where.innerHTML = `<p class="muted">${esc(e.message || 'The Archive didn’t answer. Try again in a moment.')}</p>`; };
+// Network failures show a friendly line and a Retry button. retry defaults to
+// redrawing the whole page; sections that load on their own pass their own.
+function fail(where, e, retry = route) {
+  const offline = e instanceof TypeError || /fetch|network/i.test(e?.message || '');
+  const msg = offline ? 'The Archive didn’t answer. It may be busy; try again in a moment.' : (e?.message || 'Something went wrong loading this.');
+  where.innerHTML = `<div class="oops"><p class="muted">${esc(msg)}</p><button class="btn" type="button">Retry</button></div>`;
+  where.querySelector('button').onclick = () => retry();
+}
 
 function m3u(tracks, name) {
   const body = ['#EXTM3U', `#PLAYLIST:${name}`, ...tracks.flatMap(t => [
@@ -113,7 +121,7 @@ async function shelfInto(el, q, rows = 14) {
   try {
     const r = await api.search(`(${q}) AND mediatype:audio`, { rows });
     el.innerHTML = r.docs.map(d => recCard(d)).join('') || '<p class="muted">Nothing here yet.</p>';
-  } catch (e) { fail(el, e); }
+  } catch (e) { fail(el, e, () => { el.innerHTML = skeletons(6); shelfInto(el, q, rows); }); }
 }
 
 /* ---------- views ---------- */
@@ -160,6 +168,21 @@ async function viewHome() {
   } catch (e) { fail(box, e); }
 }
 
+// The big Tune in button on a station page follows the player: Tune in → Tuning… → Stop.
+function tuneState() {
+  const b = $('#tune'), n = player.now;
+  if (!b || n.mode !== 'radio' || n.station?.id !== b.dataset.station) return 'off';
+  return n.loading ? 'tuning' : player.isPlaying() ? 'on' : 'off';
+}
+function syncTune() {
+  const b = $('#tune');
+  if (!b) return;
+  const st = tuneState();
+  b.innerHTML = st === 'on' ? `${icons.stop} Stop` : st === 'tuning' ? 'Tuning…' : `${icons.play} Tune in`;
+  b.disabled = st === 'tuning';
+  b.setAttribute('aria-pressed', st === 'on');
+}
+
 function stationTile(s) {
   const cur = player.now.mode === 'radio' && player.now.station?.id === s.id;
   return `<button class="st" data-station="${esc(s.id)}" aria-current="${cur}">
@@ -204,19 +227,19 @@ async function viewRadio(id) {
   try {
     const rows = await guide(s);
     const live = rows[0];
-    const tunedIn = player.now.mode === 'radio' && player.now.station?.id === s.id;
     np.innerHTML = `
       <p class="kicker"><span class="live-dot"></span>${esc(s.freq)} · ${esc(s.name)}</p>
       <h2 style="font-size:clamp(28px,3.6vw,44px)">${esc(live.item.title)}</h2>
       <p class="muted">${esc([live.item.creator, live.item.year].filter(Boolean).join(' · '))}</p>
       ${disc(live.item.id)}
       <div class="row" style="margin-top:18px">
-        <button class="btn solid" id="tune">${icons.play} ${tunedIn && player.isPlaying() ? 'Rejoin live' : 'Tune in'}</button>
+        <button class="btn solid" id="tune" data-station="${esc(s.id)}"></button>
         <a class="btn" href="#/item/${encodeURIComponent(live.item.id)}">Open the record</a>
         <button class="btn" id="m3u">Playlist (.m3u)</button>
       </div>
       <p class="small muted" style="margin-top:14px">${esc(s.blurb)}</p>`;
-    $('#tune').onclick = () => player.playRadio(s);
+    $('#tune').onclick = () => (tuneState() === 'on' ? player.toggle() : player.playRadio(s));
+    syncTune();
     $('#m3u').onclick = () => m3u(rows.flatMap(r => r.item.tracks), `${s.name} ${clock(Date.now())}`);
     gl.innerHTML = rows.map((r, i) => `<li class="${i === 0 ? 'live' : ''}">
       <time datetime="${new Date(r.start).toISOString()}">${i === 0 ? 'Now' : clock(r.start)}</time>
@@ -275,7 +298,7 @@ async function viewBrowse() {
   const q = parts.join(' AND ');
 
   const res = $('#results'), more = $('#more');
-  let page = 1, shown = 0;
+  let page = 1, fetched = 0, dropped = 0;
   const render = view === 'list' ? recRow : d => recCard(d);
   async function loadPage() {
     more.disabled = true;
@@ -283,12 +306,17 @@ async function viewBrowse() {
       const r = await api.search(q, { rows: 48, page, sort });
       if (page === 1) res.innerHTML = '';
       res.insertAdjacentHTML('beforeend', r.docs.map(render).join(''));
-      shown += r.docs.length;
-      $('#total').textContent = r.total ? `${r.total.toLocaleString()} records` : '';
-      if (!r.total) res.innerHTML = `<div class="empty"><h2>Nothing on this shelf</h2><p>Try a different decade or genre, or clear the search.</p></div>`;
-      more.hidden = shown >= r.total;
+      fetched += r.fetched; dropped += r.dropped;
+      // Spam is only spotted as pages arrive, so the count corrects itself as you load more.
+      const total = Math.max(0, r.total - dropped);
+      $('#total').textContent = total ? `${total.toLocaleString()} record${total === 1 ? '' : 's'}` : '';
+      if (!total && page === 1) res.innerHTML = `<div class="empty"><h2>Nothing on this shelf</h2><p>Try a different decade or genre, or clear the search.</p></div>`;
+      more.hidden = fetched >= r.total || r.fetched === 0;
       page++;
-    } catch (e) { fail(res, e); }
+    } catch (e) {
+      if (page === 1) fail(res, e, loadPage);
+      else toast('The Archive didn’t answer. Press Load more to try again.');
+    }
     more.disabled = false;
   }
   more.onclick = loadPage;
@@ -372,7 +400,7 @@ async function viewItem(id) {
       if (docs.length >= 4) break;
     }
     sim.innerHTML = docs.map(d => recCard(d)).join('') || '<p class="muted">Nothing close enough on the shelves.</p>';
-  } catch (e) { fail(sim, e); }
+  } catch (e) { fail(sim, e, () => viewItem(id)); }
 }
 
 function renderTracks(it) {
@@ -506,9 +534,22 @@ seekEl.addEventListener('change', () => {
   seeking = false;
 });
 
+// Screen readers hear each new track once, not every time play/pause changes.
+let announced = '';
+function announce(n) {
+  if (n.loading || !n.item) return;
+  const t = n.item.tracks[n.index];
+  const key = `${n.mode}|${n.item.id}|${n.index}`;
+  if (key === announced) return;
+  announced = key;
+  const by = t.creator || n.item.creator;
+  $('#sr-now').textContent = `Now playing${n.mode === 'radio' ? ` on ${n.station.name}` : ''}: ${t.title}${by ? `, by ${by}` : ''}`;
+}
+
 player.events.addEventListener('change', () => {
   const n = player.now;
   if (!n.item && !n.station) return;
+  announce(n);
   bar.hidden = false;
   bar.classList.toggle('playing', player.isPlaying());
   bar.classList.toggle('radio', n.mode === 'radio');
@@ -524,6 +565,7 @@ player.events.addEventListener('change', () => {
       : `${t.creator || n.item.creator || n.item.title} · ${n.index + 1} of ${n.item.tracks.length}`;
   }
   syncDiscs();
+  syncTune();
   if (n.item && location.hash.startsWith(`#/item/${encodeURIComponent(n.item.id)}`)) renderTracks(n.item);
   if (n.mode === 'radio') document.querySelectorAll('[data-station]').forEach(b => b.setAttribute('aria-current', b.dataset.station === n.station.id));
 });
@@ -532,18 +574,30 @@ player.events.addEventListener('time', e => {
   $('#b-cur').textContent = api.fmtTime(t) === '–:––' ? '0:00' : api.fmtTime(t);
   $('#b-dur').textContent = player.now.mode === 'radio' ? 'Live' : api.fmtTime(d);
   if (!seeking && Number.isFinite(d) && d > 0) seekEl.value = Math.round((t / d) * 1000);
+  seekEl.setAttribute('aria-valuetext', player.now.mode === 'radio' ? 'Live' : `${api.fmtTime(t)} of ${api.fmtTime(d)}`);
 });
 player.events.addEventListener('error', e => toast(e.detail));
 player.events.addEventListener('blocked', () => toast('Press play to start the sound'));
 player.events.addEventListener('ended', () => toast('That’s the end of the record'));
 
+// Space plays/pauses; ← and → jump 10 seconds in a record (radio is always live).
 document.addEventListener('keydown', e => {
-  if (e.code !== 'Space' || ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A'].includes(e.target.tagName)) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   if (!player.now.item && !player.now.station) return;
-  e.preventDefault(); player.toggle();
+  if (e.code === 'Space' && !['BUTTON', 'A'].includes(e.target.tagName)) { e.preventDefault(); player.toggle(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && player.now.mode === 'record') {
+    if (e.target.closest?.('.dial, .rail, .pills')) return;   // those scroll sideways with arrows
+    e.preventDefault();
+    player.seek(player.audioEl.currentTime + (e.key === 'ArrowRight' ? 10 : -10));
+  }
 });
 
 const crateCount = () => { $('#crate-count').textContent = store.get('crate').length || ''; };
 store.onChange(crateCount);
 crateCount();
 route();
+
+// Installable app + opens offline. Only on https (or localhost while developing).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

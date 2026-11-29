@@ -24,6 +24,7 @@ a{color:inherit}
 img{display:block;max-width:100%}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:4px}
+[hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:99;background:var(--ink);color:var(--bg);padding:8px 12px}
 h1,h2,h3{font-stretch:72%;font-weight:850;line-height:1.05;text-wrap:balance;margin:0}
@@ -190,3 +191,5 @@ h3{font-size:17px;font-stretch:85%;font-weight:750;line-height:1.2}
 .foot p{margin:0}
 .foot .credit{margin-top:12px;color:var(--ink);font-weight:600}
 #np .disc{width:min(100%,340px);margin-top:20px;justify-self:start}
+.grid:has(>.oops,>.empty),.rail:has(>.oops){display:block}
+.oops{padding:8px 0}.oops p{margin:0 0 12px}

@@ -78,3 +78,16 @@ test('guide starts with what is on now and ends with the next hour', async () =>
   assert.equal(rows.at(-1).start, blockStart(blockOf(t) + 1));
   assert.ok(calls > 0);
 });
+
+test('search drops spam and reports how many it dropped', async () => {
+  api.setFetcher(async () => ({ ok: true, json: async () => ({ response: { numFound: 3, docs: [
+    { identifier: 'tiger-rag-1918', title: 'Tiger Rag' },
+    { identifier: 'avast-internet-security-crack-activation-code-latest', title: 'Avast Crack + Activation Code' },
+    { identifier: 'nch-pixillion-keygen', title: 'Pixillion' },
+  ] } }) }));
+  const r = await api.search('unique-query-for-spam-test');
+  assert.deepEqual(r.docs.map(d => d.id), ['tiger-rag-1918']);
+  assert.equal(r.fetched, 3);
+  assert.equal(r.dropped, 2);
+  assert.equal(r.total, 3);
+});
