@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "built": "2026-11-29T03:04:28.110Z",
+  "built": "2026-11-29T03:12:57.434Z",
   "stations": {
     "shellac": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 538
+      "tracks": 486
     },
     "jazz-age": {
       "built": "2026-11-29",
       "records": 149,
-      "tracks": 3753
+      "tracks": 1275
     },
     "delta": {
       "built": "2026-11-29",
@@ -20,34 +20,34 @@
     "hillbilly": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 1122
+      "tracks": 553
     },
     "parlor": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 553
+      "tracks": 532
     },
     "tapers": null,
     "dead-air": null,
     "netlabel": {
       "built": "2026-11-29",
       "records": 143,
-      "tracks": 2458
+      "tracks": 1257
     },
     "drift": {
       "built": "2026-11-29",
       "records": 143,
-      "tracks": 3137
+      "tracks": 1455
     },
     "circuit": {
       "built": "2026-11-29",
       "records": 140,
-      "tracks": 2740
+      "tracks": 1472
     },
     "open-mic": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 12551
+      "tracks": 1512
     },
     "1900s": {
       "built": "2026-11-29",
@@ -62,17 +62,17 @@
     "1920s": {
       "built": "2026-11-29",
       "records": 141,
-      "tracks": 55306
+      "tracks": 1030
     },
     "1930s": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 1119
+      "tracks": 766
     },
     "1940s": {
       "built": "2026-11-29",
       "records": 150,
-      "tracks": 1882
+      "tracks": 857
     },
     "1950s": {
       "built": "2026-11-29",
