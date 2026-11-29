@@ -193,3 +193,4 @@ h3{font-size:17px;font-stretch:85%;font-weight:750;line-height:1.2}
 #np .disc{width:min(100%,340px);margin-top:20px;justify-self:start}
 .grid:has(>.oops,>.empty),.rail:has(>.oops){display:block}
 .oops{padding:8px 0}.oops p{margin:0 0 12px}
+.note-box{margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--red);background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:0 6px 6px 0;color:var(--ink);max-width:62ch}

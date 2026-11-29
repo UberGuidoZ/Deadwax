@@ -11,23 +11,28 @@ const POOL_SIZE = 250;
 const MAX_WALK = 120;
 const PREFETCH = 24;          // live fallback: records to request at once
 
+// Shown on a station's page, under its description.
+const NOTE_78 = 'Drawn from 78s of the era, so the odd spoken-word record (a language lesson, a speech, a recitation) can come up between songs.';
+const NOTE_COMMUNITY = 'Community uploads marked with a Creative Commons license. Each license is set by whoever uploaded it, and the files are hosted by the Internet Archive; nobody reviews them first, so this station may play anything.';
+
 const curated = [
-  { id: 'shellac', name: 'Shellac Hour', blurb: 'Sides from the Great 78 Project, crackle and all.', q: 'collection:georgeblood' },
-  { id: 'jazz-age', name: 'Jazz Age', blurb: 'Fox trots, hot bands and dance orchestras on 78.', q: 'collection:78rpm AND subject:jazz' },
-  { id: 'delta', name: 'Delta Hours', blurb: 'Blues on shellac, from the parlor to the juke joint.', q: 'collection:78rpm AND subject:blues' },
-  { id: 'hillbilly', name: 'Barn Dance', blurb: 'Old-time, string bands and early country.', q: 'collection:78rpm AND (subject:country OR subject:"old time")' },
-  { id: 'parlor', name: 'Parlor Classics', blurb: 'Opera, art song and orchestras pressed before LPs.', q: 'collection:georgeblood AND (subject:classical OR subject:opera)' },
+  { id: 'shellac', name: 'Shellac Hour', blurb: 'Sides from the Great 78 Project, crackle and all.', q: 'collection:georgeblood', note: NOTE_78 },
+  { id: 'jazz-age', name: 'Jazz Age', blurb: 'Fox trots, hot bands and dance orchestras on 78.', q: 'collection:78rpm AND subject:jazz', note: NOTE_78 },
+  { id: 'delta', name: 'Delta Hours', blurb: 'Blues on shellac, from the parlor to the juke joint.', q: 'collection:78rpm AND subject:blues', note: NOTE_78 },
+  { id: 'hillbilly', name: 'Barn Dance', blurb: 'Old-time, string bands and early country.', q: 'collection:78rpm AND (subject:country OR subject:"old time")', note: NOTE_78 },
+  { id: 'parlor', name: 'Parlor Classics', blurb: 'Opera, art song and orchestras pressed before LPs.', q: 'collection:georgeblood AND (subject:classical OR subject:opera)', note: NOTE_78 },
   { id: 'tapers', name: 'Taper’s Section', blurb: 'Audience and soundboard tapes from the Live Music Archive.', q: 'collection:etree' },
   { id: 'dead-air', name: 'Dead Air', blurb: 'Grateful Dead shows, one long jam at a time.', q: 'collection:GratefulDead' },
   { id: 'netlabel', name: 'Netlabel Night', blurb: 'Free releases from the netlabel scene.', q: 'collection:netlabels' },
   { id: 'drift', name: 'Drift', blurb: 'Ambient and drone from the netlabels.', q: 'collection:netlabels AND subject:ambient' },
   { id: 'circuit', name: 'Circuit', blurb: 'Electronic, IDM and chip music.', q: 'collection:netlabels AND (subject:electronic OR subject:idm OR subject:chiptune)' },
-  { id: 'open-mic', name: 'Open Mic', blurb: 'Whatever people uploaded this decade.', q: 'collection:opensource_audio AND mediatype:audio AND subject:music' },
+  { id: 'open-mic', name: 'Open Mic', blurb: 'Creative Commons uploads from the Archive’s community.', note: NOTE_COMMUNITY,
+    q: 'collection:opensource_audio AND mediatype:audio AND subject:music AND licenseurl:*creativecommons*' },
 ];
 
 const decades = [1900, 1910, 1920, 1930, 1940, 1950].map(d => ({
   id: `${d}s`, name: `The ${d}s on 78`, generated: true,
-  blurb: `Records pressed between ${d} and ${d + 9}.`,
+  blurb: `Records pressed between ${d} and ${d + 9}.`, note: NOTE_78,
   q: `collection:78rpm AND year:[${d} TO ${d + 9}]`,
 }));
 

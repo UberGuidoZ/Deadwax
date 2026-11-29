@@ -237,7 +237,8 @@ async function viewRadio(id) {
         <a class="btn" href="#/item/${encodeURIComponent(live.item.id)}">Open the record</a>
         <button class="btn" id="m3u">Playlist (.m3u)</button>
       </div>
-      <p class="small muted" style="margin-top:14px">${esc(s.blurb)}</p>`;
+      <p class="small muted" style="margin-top:14px">${esc(s.blurb)}</p>
+      ${s.note ? `<p class="note-box small">${esc(s.note)}</p>` : ''}`;
     $('#tune').onclick = () => (tuneState() === 'on' ? player.toggle() : player.playRadio(s));
     syncTune();
     $('#m3u').onclick = () => m3u(rows.flatMap(r => r.item.tracks), `${s.name} ${clock(Date.now())}`);
