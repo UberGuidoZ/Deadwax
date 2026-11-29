@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "built": "2026-11-29T03:12:57.434Z",
+  "built": "2026-11-29T03:21:53.788Z",
   "stations": {
     "shellac": {
       "built": "2026-11-29",
@@ -27,8 +27,16 @@
       "records": 150,
       "tracks": 532
     },
-    "tapers": null,
-    "dead-air": null,
+    "tapers": {
+      "built": "2026-11-29",
+      "records": 150,
+      "tracks": 1681
+    },
+    "dead-air": {
+      "built": "2026-11-29",
+      "records": 150,
+      "tracks": 1473
+    },
     "netlabel": {
       "built": "2026-11-29",
       "records": 143,
