@@ -123,6 +123,23 @@ function m3u(tracks, name) {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+async function onThisDay(el) {
+  const d = new Date(), mmdd = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  try {
+    const r = await api.search(`collection:etree AND identifier:*-${mmdd}*`, { rows: 60 });
+    const seen = new Set(), shows = [];
+    for (const doc of r.docs) {
+      const year = api.showYear(doc.id, mmdd);
+      const key = doc.id.split('.')[0].toLowerCase();       // one source per show
+      if (!year || seen.has(key)) continue;
+      seen.add(key);
+      shows.push({ ...doc, year: String(year) });
+      if (shows.length >= 16) break;
+    }
+    el.innerHTML = shows.map(x => recCard(x)).join('') || '<p class="muted">No live tapes from this date. Try again tomorrow.</p>';
+  } catch (e) { fail(el, e, () => { el.innerHTML = skeletons(6); onThisDay(el); }); }
+}
+
 async function shelfInto(el, q, rows = 14) {
   try {
     const r = await api.search(`(${q}) AND ${api.MUSIC}`, { rows });
@@ -142,12 +159,16 @@ async function viewHome() {
     </div>
     ${history.length ? `<div class="shelf"><div class="shelf-head"><h2>Keep listening</h2></div>
       <div class="rail">${history.map(h => recCard(h, `<span class="prog" style="width:${Math.max(4, Math.round(((h.index + 0.5) / h.tracks) * 100))}%"></span>`)).join('')}</div></div>` : ''}
+    <div class="shelf"><div class="shelf-head"><h2>On this day: ${new Date().toLocaleDateString([], { month: 'long', day: 'numeric' })}</h2><a href="#/browse?c=etree">Live Music Archive</a></div>
+      <p class="muted small" style="margin:-6px 0 14px">Live shows recorded on this date in years past.</p>
+      <div class="rail" id="onthisday">${skeletons(6)}</div></div>
     <div class="shelf"><div class="shelf-head"><h2>On the air</h2><a href="#/radio">All ${STATIONS.length} stations</a></div>
       <div class="stations">${STATIONS.slice(0, 6).map(stationTile).join('')}</div></div>
     ${SHELVES.map((s, i) => `<div class="shelf"><div class="shelf-head"><h2>${esc(s.title)}</h2><a href="${s.href}">Browse</a></div>
       <div class="rail" id="shelf-${i}">${skeletons(6)}</div></div>`).join('')}
   </div></section>`;
   SHELVES.forEach((s, i) => shelfInto($(`#shelf-${i}`), s.q));
+  onThisDay($('#onthisday'));
   bindStations(main);
 
   const box = $('#tonight');
@@ -204,7 +225,8 @@ function bindStations(root) {
 
 async function viewRadio(id) {
   const ids = (id || '').startsWith('crate:') ? id.slice(6).split(',').filter(Boolean) : null;
-  const s = ids ? crateStation(ids) : stationById(id) || (player.now.mode === 'radio' ? player.now.station : STATIONS[0]);
+  const s = ids ? crateStation(ids) : stationById(id)
+    || (player.now.mode === 'radio' ? player.now.station : stationById(store.get('lastStation')) || STATIONS[0]);
   const idx = STATIONS.indexOf(s);
   main.innerHTML = `<section class="band"><div class="wrap">
     <h1>Radio</h1>
@@ -399,6 +421,7 @@ async function viewItem(id) {
           ${resume ? '<button class="btn" id="i-start">From the top</button>' : ''}
           ${crateBtn(it)}
           ${it.tracks.length ? '<button class="btn" id="i-m3u">Playlist (.m3u)</button>' : ''}
+          <button class="btn" id="i-share">Share</button>
           <a class="btn" href="${api.detailsUrl(id)}" rel="noopener">On archive.org</a>
         </div>
         <ol class="tracks" id="tracks"></ol>
@@ -413,6 +436,7 @@ async function viewItem(id) {
   if ($('#i-play')) $('#i-play').onclick = () => player.playItem(it, resume?.index || 0, resume?.time || 0);
   if ($('#i-start')) $('#i-start').onclick = () => player.playItem(it, 0, 0);
   if ($('#i-m3u')) $('#i-m3u').onclick = () => m3u(it.tracks, it.title);
+  $('#i-share').onclick = () => shareLink(it.title, linkTo('item', id));
   if ($('#desc-more')) $('#desc-more').onclick = e => { $('#desc').classList.remove('clamp'); e.target.remove(); };
 
   const sim = $('#similar');
@@ -467,12 +491,111 @@ async function keepPlaying(it) {
     toast('That’s the end of the record. Nothing else close enough to play.');
   } catch { toast('That’s the end of the record'); }
 }
-function syncAutoplay() {
-  const b = $('#b-auto'), on = store.get('autoplay');
-  b.setAttribute('aria-pressed', on);
-  b.title = on ? 'Keep playing: on' : 'Keep playing: off';
-  b.setAttribute('aria-label', on ? 'Keep playing when a record ends: on' : 'Keep playing when a record ends: off');
+
+// ---- Share ---------------------------------------------------------------
+const linkTo = (kind, id) => `${location.origin}${location.pathname}#/${kind}/${encodeURIComponent(id)}`;
+async function shareLink(title, url) {
+  if (navigator.share) {
+    try { await navigator.share({ title: `${title} on Deadwax`, url }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }    // they closed the share sheet
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch { toast(`Copy this link: ${url}`); }
 }
+
+// ---- Surprise me: a random record from the curated collections -----------
+const SURPRISE_FROM = ['collection:georgeblood', 'collection:78rpm', 'collection:etree', 'collection:netlabels'];
+const surpriseTotals = new Map();
+async function surprise() {
+  const btn = $('#surprise');
+  if (btn.getAttribute('aria-busy') === 'true') return;
+  btn.setAttribute('aria-busy', 'true');
+  try {
+    for (let tries = 0; tries < 5; tries++) {
+      const q = `(${SURPRISE_FROM[Math.floor(Math.random() * SURPRISE_FROM.length)]}) AND ${api.MUSIC}`;
+      if (!surpriseTotals.has(q)) surpriseTotals.set(q, (await api.search(q, { rows: 1, sort: '' })).total);
+      const total = Math.min(surpriseTotals.get(q), 9999);   // the Archive won't page deeper than this
+      if (!total) continue;
+      const page = 1 + Math.floor(Math.random() * total);
+      const doc = (await api.search(q, { rows: 1, page, sort: '' })).docs[0];
+      if (!doc) continue;
+      const rec = await api.item(doc.id).catch(() => null);
+      if (!rec || !rec.tracks.length || api.isSpam(rec)) continue;
+      location.hash = `#/item/${encodeURIComponent(rec.id)}`;
+      player.playItem(rec);
+      toast(`Surprise: ${rec.title}`);
+      return;
+    }
+    toast('The Archive didn’t turn anything up. Try again.');
+  } catch { toast('The Archive didn’t answer. Try again in a moment.'); }
+  finally { btn.removeAttribute('aria-busy'); }
+}
+$('#surprise').onclick = surprise;
+
+// ---- Player menu: share, sleep timer, keep playing ----------------------
+const menu = $('#bar-menu'), moreBtn = $('#b-more');
+const SLEEP_CHOICES = [['Off', 0], ['End of track', 'track'], ['15 min', 15], ['30 min', 30], ['60 min', 60]];
+let sleepChoice = 0;
+function drawMenu() {
+  const n = player.now;
+  const what = n.mode === 'radio' ? 'this station' : 'this record';
+  const until = player.sleep.until ? ` · stops at ${clock(player.sleep.until)}` : player.sleep.endOfTrack ? ' · stops after this track' : '';
+  menu.innerHTML = `
+    <button role="menuitem" data-act="share">${navigator.share ? 'Share' : 'Copy a link to'} ${what}</button>
+    <hr>
+    <h4 id="sleep-h">Sleep timer${until}</h4>
+    <div class="chips" role="group" aria-labelledby="sleep-h">${SLEEP_CHOICES.map(([label, v]) =>
+      `<button role="menuitemradio" aria-checked="${String(v) === String(sleepChoice)}" data-sleep="${v}">${label}</button>`).join('')}</div>
+    ${n.mode === 'record' ? `<hr><button role="menuitemcheckbox" aria-checked="${!!store.get('autoplay')}" data-act="auto">Keep playing when a record ends</button>` : ''}`;
+}
+function openMenu() {
+  drawMenu(); menu.hidden = false; moreBtn.setAttribute('aria-expanded', 'true');
+  menu.querySelector('button')?.focus();
+}
+function closeMenu(refocus) {
+  if (menu.hidden) return;
+  menu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false');
+  if (refocus) moreBtn.focus();
+}
+moreBtn.onclick = e => { e.stopPropagation(); menu.hidden ? openMenu() : closeMenu(); };
+menu.addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('button');
+  if (!b) return;
+  const n = player.now;
+  if (b.dataset.act === 'share') {
+    closeMenu();
+    if (n.mode === 'radio') shareLink(n.station.name, linkTo('radio', n.station.id));
+    else if (n.item) shareLink(n.item.title, linkTo('item', n.item.id));
+  } else if (b.dataset.act === 'auto') {
+    store.set('autoplay', !store.get('autoplay'));
+    toast(store.get('autoplay') ? 'Keep playing is on' : 'Keep playing is off');
+    drawMenu(); menu.querySelector('[data-act=auto]')?.focus();
+  } else if (b.dataset.sleep != null) {
+    const v = b.dataset.sleep;
+    sleepChoice = v === 'track' ? 'track' : +v;
+    player.setSleep(sleepChoice);
+    toast(sleepChoice === 0 ? 'Sleep timer off' : sleepChoice === 'track' ? 'Stopping after this track' : `Stopping in ${sleepChoice} minutes`);
+    drawMenu(); menu.querySelector(`[data-sleep="${v}"]`)?.focus();
+  }
+});
+document.addEventListener('click', () => closeMenu());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(true); });
+
+let badgeTick = 0;
+function syncBadge() {
+  const badge = $('#b-badge'), s = player.sleep;
+  clearInterval(badgeTick);
+  const draw = () => {
+    if (s.until) badge.textContent = Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
+    else badge.textContent = 'zz';
+  };
+  badge.hidden = !(s.until || s.endOfTrack);
+  if (!badge.hidden) { draw(); if (s.until) badgeTick = setInterval(draw, 15000); }
+  moreBtn.setAttribute('aria-label', `More: share, sleep timer, keep playing${s.until ? ` (sleep timer: ${Math.ceil((s.until - Date.now()) / 60000)} min left)` : s.endOfTrack ? ' (stopping after this track)' : ''}`);
+}
+player.events.addEventListener('sleep', syncBadge);
+player.events.addEventListener('slept', () => { sleepChoice = 0; toast('Sleep timer: paused. Goodnight.'); });
 
 function renderTracks(it) {
   const ol = $('#tracks');
@@ -622,6 +745,7 @@ player.events.addEventListener('change', () => {
   const n = player.now;
   if (!n.item && !n.station) return;
   if (n.mode === 'record' && n.item) heardThisVisit.add(n.item.id);
+  if (n.mode === 'radio' && n.station && !n.station.ids && store.get('lastStation') !== n.station.id) store.set('lastStation', n.station.id);
   announce(n);
   bar.hidden = false;
   bar.classList.toggle('playing', player.isPlaying());
@@ -654,8 +778,7 @@ player.events.addEventListener('time', e => {
 player.events.addEventListener('error', e => toast(e.detail));
 player.events.addEventListener('blocked', () => toast('Press play to start the sound'));
 player.events.addEventListener('ended', e => keepPlaying(e.detail.item));
-$('#b-auto').onclick = () => { store.set('autoplay', !store.get('autoplay')); syncAutoplay(); toast(store.get('autoplay') ? 'Keep playing is on' : 'Keep playing is off'); };
-syncAutoplay();
+
 
 // Space plays/pauses; ← and → jump 10 seconds in a record (radio is always live).
 document.addEventListener('keydown', e => {

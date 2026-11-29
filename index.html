@@ -45,6 +45,7 @@
       <a href="#/radio" data-nav="radio">Radio</a>
       <a href="#/browse" data-nav="browse">Browse</a>
       <a href="#/crate" data-nav="crate">Crate <span class="count" id="crate-count"></span></a>
+      <button class="surprise" id="surprise" type="button" title="Play a random record">Surprise me</button>
     </nav>
     <form class="search" id="search" role="search" autocomplete="off">
       <label class="sr" for="q">Search records or paste an archive.org link</label>
@@ -73,7 +74,7 @@
       <button class="ic" id="b-prev" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
       <button class="ic play" id="b-play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4v16l13-8z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
       <button class="ic" id="b-next" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-      <button class="ic auto" id="b-auto" aria-pressed="true" aria-label="Keep playing when a record ends"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+      <button class="ic more" id="b-more" aria-haspopup="menu" aria-expanded="false" aria-controls="bar-menu" aria-label="More: share, sleep timer, keep playing"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span class="badge" id="b-badge" hidden></span></button>
     </div>
     <div class="bar-seek">
       <span id="b-cur">0:00</span>
@@ -81,6 +82,7 @@
       <span id="b-dur">–:––</span>
     </div>
     <label class="bar-vol"><span class="sr">Volume</span><input type="range" id="b-vol" min="0" max="1" step="0.01"></label>
+    <div class="bar-menu" id="bar-menu" role="menu" aria-label="Player options" hidden></div>
   </section>
 
   <script type="module" src="js/app.js"></script>

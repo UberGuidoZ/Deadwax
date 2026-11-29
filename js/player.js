@@ -99,12 +99,43 @@ audio.addEventListener('loadedmetadata', () => {
   }
   pendingSeek = 0;
 });
+// ---- Sleep timer ---------------------------------------------------------
+// Either "stop when this track ends" or a fade-out at a set time.
+let stopAfterTrack = false, sleepTimer = 0;
+export const sleep = { until: 0, endOfTrack: false };
+export function setSleep(minutes) {          // 0 = off, 'track' = end of this track
+  clearTimeout(sleepTimer);
+  stopAfterTrack = minutes === 'track';
+  sleep.endOfTrack = stopAfterTrack;
+  sleep.until = typeof minutes === 'number' && minutes > 0 ? Date.now() + minutes * 60000 : 0;
+  if (sleep.until) sleepTimer = setTimeout(fadeToSleep, minutes * 60000);
+  emit('sleep', sleep);
+}
+function fadeToSleep() {
+  const start = audio.volume, steps = 20;
+  let i = 0;
+  const tick = setInterval(() => {
+    audio.volume = Math.max(0, start * (1 - ++i / steps));
+    if (i >= steps) { clearInterval(tick); goToSleep(); audio.volume = start; }
+  }, 400);                                   // eight-second fade
+}
+function goToSleep() {
+  stopAfterTrack = false; clearTimeout(sleepTimer);
+  sleep.until = 0; sleep.endOfTrack = false;
+  if (!audio.paused) { audio.pause(); saveProgress(true); }
+  emit('sleep', sleep); emit('slept'); emit('change', now);
+}
+
 audio.addEventListener('timeupdate', () => {
   saveProgress(false);
-  if (now.mode === 'radio' && now.seg && Date.now() >= now.seg.end) playRadio(now.station);
+  if (now.mode === 'radio' && now.seg && Date.now() >= now.seg.end) {
+    if (stopAfterTrack) return goToSleep();
+    playRadio(now.station);
+  }
   emit('time', { t: audio.currentTime, d: audio.duration });
 });
 audio.addEventListener('ended', () => {
+  if (stopAfterTrack) return goToSleep();
   if (now.mode === 'radio') playRadio(now.station); else next();
 });
 audio.addEventListener('error', () => {

@@ -106,3 +106,13 @@ test('license links get readable names', () => {
   assert.equal(api.licenseLabel('https://example.com/terms'), 'See license');
   assert.equal(api.licenseLabel(''), '');
 });
+
+test('show years come from Live Music Archive identifiers', () => {
+  const y = id => api.showYear(id, '11-28', 2026);
+  assert.equal(y('gd80-11-28.sbd.vernon.20049.sbeok.shnf'), 1980);
+  assert.equal(y('311-1997-11-28.sbd.flac16'), 1997);
+  assert.equal(y('dead2015-11-28'), 2015);
+  assert.equal(y('band2026-11-28'), 0, 'not this year');
+  assert.equal(y('someshow-11-28-remix'), 0, 'no year, not a date');
+  assert.equal(y('phish1995-11-280'), 0, 'near miss');
+});

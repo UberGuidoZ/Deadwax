@@ -172,6 +172,14 @@ export function licenseLabel(url) {
   return 'See license';
 }
 
+// Live Music Archive identifiers carry the show date (gd80-11-28…, band2003-11-28…),
+// so today's month and day finds shows from every year.
+export function showYear(id, mmdd, thisYear = new Date().getFullYear()) {
+  const m = String(id).match(new RegExp(`(?:^|[^0-9])(\\d{4}|\\d{2})-${mmdd}(?![0-9])`));
+  if (!m) return 0;
+  const y = m[1].length === 4 ? +m[1] : (+m[1] >= 40 ? 1900 : 2000) + +m[1];
+  return y >= 1940 && y < thisYear ? y : 0;
+}
 /** Accepts an identifier or any archive.org details/download/embed link. */
 export function parseArchiveLink(text) {
   const s = String(text || '').trim();

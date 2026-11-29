@@ -194,4 +194,19 @@ h3{font-size:17px;font-stretch:85%;font-weight:750;line-height:1.2}
 .grid:has(>.oops,>.empty),.rail:has(>.oops){display:block}
 .oops{padding:8px 0}.oops p{margin:0 0 12px}
 .note-box{margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--red);background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:0 6px 6px 0;color:var(--ink);max-width:62ch}
-.bar .auto{opacity:.45}.bar .auto[aria-pressed=true]{opacity:1;color:var(--red)}.bar.radio .auto{visibility:hidden}
+/* player menu: share, sleep timer, keep playing */
+.bar .more{position:relative}
+.badge{position:absolute;top:2px;right:0;min-width:18px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.bar-menu{position:absolute;right:max(3vw,12px);bottom:calc(100% + 8px);width:min(300px,calc(100vw - 24px));background:#1f1f1e;color:#f1efe9;border:1px solid #333;border-radius:12px;padding:8px;box-shadow:0 18px 50px #0008;z-index:35}
+.bar-menu h4{margin:8px 10px 4px;font-size:13px;font-weight:600;color:#f1efe9aa}
+.bar-menu button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bar-menu button:hover,.bar-menu button:focus-visible{background:#ffffff14}
+.bar-menu [aria-checked=true]::after{content:"✓";color:var(--red);font-weight:800}
+.bar-menu .chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px 6px}
+.bar-menu .chips button{width:auto;min-height:38px;padding:0 12px;border:1px solid #444;border-radius:999px}
+.bar-menu .chips [aria-checked=true]{background:var(--red);border-color:var(--red)}
+.bar-menu .chips [aria-checked=true]::after{content:none}
+.bar-menu hr{border:0;border-top:1px solid #333;margin:6px 4px}
+.surprise{white-space:nowrap;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--red);background:none;color:var(--red-ink);font:inherit;font-weight:700;cursor:pointer}
+.surprise:hover{background:var(--red);color:#fff}
+.surprise[aria-busy=true]{opacity:.6;cursor:progress}
