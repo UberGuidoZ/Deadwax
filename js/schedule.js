@@ -6,7 +6,7 @@ import { search, item, request } from './api.js';
 
 export const BLOCK_MS = 60 * 60 * 1000;
 export const EPOCH = Date.UTC(2026, 0, 1);
-const DEFAULT_TRACK = 240;   // seconds, when the Archive doesn't list a length
+export const DEFAULT_TRACK = 240;   // seconds, when the Archive doesn't list a length
 const POOL_SIZE = 250;
 const MAX_WALK = 120;
 const PREFETCH = 24;          // live fallback: records to request at once

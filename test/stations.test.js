@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as api from '../js/api.js';
 import { STATIONS, locate, guide, source, markBroken, blockStart, blockOf, BLOCK_MS } from '../js/schedule.js';
-import { buildAll } from '../scripts/build-stations.mjs';
+import { buildAll, playableHour } from '../scripts/build-stations.mjs';
 
 const dir = await mkdtemp(join(tmpdir(), 'deadwax-'));
 const outDir = pathToFileURL(dir + '/');
@@ -95,4 +95,12 @@ test('with no saved file, a station falls back to the live Archive', async () =>
   assert.equal((await source(s)).saved, false);
   assert.ok(seg.item.tracks.length);
   assert.equal(count.search - before, 1, 'it asked the Archive for the station list');
+});
+
+test('only the first hour of a record is saved, since nothing later can play', () => {
+  const minute = n => Array.from({ length: n }, (_, i) => ({ file: `${i}.mp3`, length: 60 }));
+  assert.equal(playableHour(minute(500)).length, 60, 'a 500-minute compilation keeps 60 one-minute tracks');
+  assert.equal(playableHour(minute(12)).length, 12, 'a short record keeps everything');
+  const unknown = Array.from({ length: 40 }, (_, i) => ({ file: `${i}.mp3`, length: 0 }));
+  assert.equal(playableHour(unknown).length, 15, 'unknown lengths count as 4 minutes, same as the radio');
 });

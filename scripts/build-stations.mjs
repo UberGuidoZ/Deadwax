@@ -12,7 +12,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as api from '../js/api.js';
-import { STATIONS, SNAPSHOT_VERSION } from '../js/schedule.js';
+import { STATIONS, SNAPSHOT_VERSION, BLOCK_MS, DEFAULT_TRACK } from '../js/schedule.js';
 
 const POOL = 150;          // most-played records to keep per station
 const AT_ONCE = 4;         // polite: requests to the Archive in flight at a time
@@ -36,14 +36,28 @@ async function mapLimit(list, limit, fn) {
   return out;
 }
 
+// A record always starts at the top of an hour at the latest, so only its first
+// hour of tracks can ever play. Keeping just those changes nothing on air, and
+// stops 400-hour compilations from bloating the files.
+export function playableHour(tracks) {
+  const out = [];
+  let t = 0;
+  for (const tr of tracks) {
+    if (t >= BLOCK_MS / 1000) break;
+    out.push(tr);
+    t += tr.length || DEFAULT_TRACK;
+  }
+  return out;
+}
+
 /** One record, trimmed to what the radio needs. */
-function slim(it) {
+export function slim(it) {
   return {
     id: it.id,
     title: it.title,
     creator: it.creator || undefined,
     year: it.year || undefined,
-    tracks: it.tracks.map(t => {
+    tracks: playableHour(it.tracks).map(t => {
       const row = [t.file, Math.round(t.length * 10) / 10, t.title];
       if (t.creator && t.creator !== it.creator) row.push(t.creator);
       return row;
