@@ -1,13 +1,17 @@
 name: Build radio stations
 
-# Builds the saved station files (data/stations/*.json) from the Internet Archive.
-# Start it by hand: Actions tab > "Build radio stations" > Run workflow.
-# When it finishes, download "station-files" from the bottom of the run's page,
-# unzip it, and upload the files to the data/stations folder in the repo.
+# Rebuilds the saved station files (data/stations/*.json) from the Internet Archive,
+# commits them to the repo, and asks GitHub Pages to republish the site.
 #
-# This workflow only reads the repo. It never commits or changes anything.
+# Runs by itself on the 1st of every month. To run it now:
+# Actions tab > "Build radio stations" > Run workflow.
+#
+# What it may touch: it only ever commits files inside data/stations/.
+# A station that fails to build keeps its previous file.
 
 on:
+  schedule:
+    - cron: "17 6 1 * *"     # 06:17 UTC on the 1st of each month
   workflow_dispatch:
     inputs:
       stations:
@@ -16,7 +20,12 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write   # commit the station files
+  pages: write      # ask Pages to republish (commits made by Actions don't trigger it on their own)
+
+concurrency:
+  group: build-stations
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -24,18 +33,57 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Build station files
+        id: build
+        continue-on-error: true   # stations that did build still get saved below
         env:
           ONLY: ${{ inputs.stations }}
         run: node scripts/build-stations.mjs $ONLY
-      - name: Offer the files as a download
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: station-files
-          path: data/stations/
-          if-no-files-found: error
-          retention-days: 14
+
+      - name: Check every station file is valid before saving
+        run: |
+          node -e '
+            const fs = require("fs"), dir = "data/stations/";
+            const files = fs.readdirSync(dir).filter(f => f.endsWith(".json") && f !== "index.json");
+            if (!files.length) throw new Error("No station files were built.");
+            for (const f of files) {
+              const j = JSON.parse(fs.readFileSync(dir + f, "utf8"));
+              if (j.version !== 1 || !Array.isArray(j.records) || j.records.length < 10) throw new Error(f + " looks wrong");
+              if (j.records.some(r => !r.id || !r.tracks?.length)) throw new Error(f + " has a record with no tracks");
+            }
+            console.log(files.length + " station files look good.");
+          '
+
+      - name: Commit the station files
+        id: commit
+        run: |
+          git add data/stations
+          if git diff --cached --quiet; then
+            echo "Station files are unchanged; nothing to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Rebuild radio station files" \
+                     -m "Built from the Internet Archive by the Build radio stations workflow on $(date -u +%Y-%m-%d)."
+          git pull --rebase --quiet
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Ask GitHub Pages to republish
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
+
+      - name: Report stations that failed to build
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "::warning::Some stations didn't build and kept their previous file. See the 'Build station files' step for which ones."
+          exit 1

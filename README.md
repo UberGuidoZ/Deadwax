@@ -57,12 +57,11 @@ Drop the folder on GitHub Pages, Cloudflare Pages, Netlify or any static host. T
 
 **Station files.** Each station's list lives in `data/stations/<id>.json`: its 150 most-played records with their track lengths. Tuning in is one download, and every listener has exactly the same list until you rebuild. If a station has no file, it falls back to asking the Archive live (slower, and listeners can drift apart if download rankings shift).
 
-To rebuild, either:
+**Rebuilding.** The **Build radio stations** Action does it by itself on the 1st of every month: it rebuilds the files, checks them, commits them to `data/stations/` (the only folder it may change) and asks GitHub Pages to republish. To run it now: Actions tab → **Build radio stations** → **Run workflow** (you can name just some stations). A station that fails to build keeps its previous file, and the run is marked failed so you notice.
 
-- **On GitHub:** Actions tab → **Build radio stations** → **Run workflow**. When it finishes, download **station-files** from the bottom of the run's page, unzip it, and upload the files to `data/stations/`. The workflow only reads the repo; it never commits anything.
-- **On your computer:** `npm run stations` (or `npm run stations -- shellac delta` for just those stations). Then commit `data/stations/`.
+You can also build on your own computer with `npm run stations` (or `npm run stations -- shellac delta`) and commit `data/stations/` yourself.
 
-Monthly is plenty. Rebuilding changes what each station plays from then on.
+Rebuilding changes what each station plays from then on.
 
 **Adding a station.** Add an entry to `curated` in `js/schedule.js` with an `id`, `name`, `blurb` and an Archive search query `q`, then build its file (`npm run stations -- <id>` or the Action with that id).
 
