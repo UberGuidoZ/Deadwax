@@ -66,7 +66,7 @@ export function slim(it) {
 }
 
 export async function buildStation(station, { log = () => {} } = {}) {
-  const found = await withRetry(() => api.search(`(${station.q}) AND mediatype:audio`, { rows: POOL, sort: 'downloads desc' }));
+  const found = await withRetry(() => api.search(`(${station.q}) AND ${api.MUSIC}`, { rows: POOL, sort: 'downloads desc' }));
   const ids = found.docs.map(d => d.id);
   let failed = 0;
   const items = await mapLimit(ids, AT_ONCE, async id => {

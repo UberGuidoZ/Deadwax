@@ -119,7 +119,7 @@ function m3u(tracks, name) {
 
 async function shelfInto(el, q, rows = 14) {
   try {
-    const r = await api.search(`(${q}) AND mediatype:audio`, { rows });
+    const r = await api.search(`(${q}) AND ${api.MUSIC}`, { rows });
     el.innerHTML = r.docs.map(d => recCard(d)).join('') || '<p class="muted">Nothing here yet.</p>';
   } catch (e) { fail(el, e, () => { el.innerHTML = skeletons(6); shelfInto(el, q, rows); }); }
 }
@@ -147,7 +147,7 @@ async function viewHome() {
   const box = $('#tonight');
   try {
     const day = new Date(), pick = NIGHTLY[day.getDay()];
-    const r = await api.search(`(${pick.q}) AND mediatype:audio`, { rows: 120 });
+    const r = await api.search(`(${pick.q}) AND ${api.MUSIC}`, { rows: 120 });
     const ids = r.docs.map(d => d.id).sort();
     if (!ids.length) throw new Error('No pick tonight. The Archive came back empty.');
     const it = await api.item(ids[hash(day.toDateString()) % ids.length]);
@@ -290,7 +290,7 @@ async function viewBrowse() {
   main.querySelectorAll('[data-g]').forEach(b => b.onclick = () => upd({ g: p.g === b.dataset.g ? '' : b.dataset.g }));
   main.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { store.set('view', b.dataset.view); viewBrowse(); });
 
-  const parts = [COLLECTIONS[p.c || '']?.q || COLLECTIONS[''].q, 'mediatype:audio'];
+  const parts = [COLLECTIONS[p.c || '']?.q || COLLECTIONS[''].q, api.MUSIC];
   if (p.g) parts.push(`subject:"${api.escapeQuery(p.g)}"`);
   if (p.d && /^\d{4}$/.test(p.d)) parts.push(`year:[${p.d} TO ${+p.d + 9}]`);
   const words = api.escapeQuery(p.q || '');
@@ -395,7 +395,7 @@ async function viewItem(id) {
     const about = it.subject[0] ? `subject:("${api.escapeQuery(it.subject[0])}")` : '';
     let docs = [];
     for (const q of [by, about].filter(Boolean)) {
-      const r = await api.search(`${q} AND mediatype:audio AND NOT identifier:("${api.escapeQuery(id)}")`, { rows: 14 });
+      const r = await api.search(`${q} AND ${api.MUSIC} AND NOT identifier:("${api.escapeQuery(id)}")`, { rows: 14 });
       docs = r.docs.filter(d => d.id !== id);
       if (docs.length >= 4) break;
     }
@@ -488,7 +488,7 @@ input.addEventListener('input', () => {
   if (v.length < 2 || api.parseArchiveLink(v)) { sug.hidden = true; return; }
   sugTimer = setTimeout(async () => {
     try {
-      const r = await api.search(`(${api.escapeQuery(v)}) AND mediatype:audio AND ${COLLECTIONS[''].q}`, { rows: 6 });
+      const r = await api.search(`(${api.escapeQuery(v)}) AND ${api.MUSIC} AND ${COLLECTIONS[''].q}`, { rows: 6 });
       if (input.value.trim() !== v) return;
       sel = -1;
       sug.innerHTML = r.docs.map(d => `<li role="option"><a href="#/item/${encodeURIComponent(d.id)}"><img src="${api.thumb(d.id)}" alt=""><span><b>${esc(d.title)}</b><span class="small muted">${esc([d.creator, d.year].filter(Boolean).join(' · '))}</span></span></a></li>`).join('');

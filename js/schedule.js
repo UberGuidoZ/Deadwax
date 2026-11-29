@@ -2,7 +2,7 @@
 // same record at the same moment. Each hour is a "block"; inside a block the
 // station walks a deterministic sequence of records drawn from its pool.
 
-import { search, item, request } from './api.js';
+import { search, item, request, MUSIC } from './api.js';
 
 export const BLOCK_MS = 60 * 60 * 1000;
 export const EPOCH = Date.UTC(2026, 0, 1);
@@ -87,7 +87,7 @@ async function loadSnapshot(station) {
 function liveSource(station) {
   const get = async id => { try { return await item(id); } catch { return null; } };
   if (station.ids) return { saved: false, ids: station.ids, get };
-  return search(`(${station.q}) AND mediatype:audio`, { rows: POOL_SIZE, sort: 'downloads desc' })
+  return search(`(${station.q}) AND ${MUSIC}`, { rows: POOL_SIZE, sort: 'downloads desc' })
     .then(r => ({ saved: false, ids: r.docs.map(d => d.id).sort(), get }));   // sorted so ranking jitter rarely reorders it
 }
 /** The station's record list and a way to get each record, cached per page load. */

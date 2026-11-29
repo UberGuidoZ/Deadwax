@@ -92,3 +92,8 @@ test('search drops spam and reports how many it dropped', async () => {
   assert.equal(r.dropped, 2);
   assert.equal(r.total, 3);
 });
+
+test('searches include Live Music Archive recordings (mediatype "etree")', () => {
+  assert.match(api.MUSIC, /mediatype:audio/);
+  assert.match(api.MUSIC, /mediatype:etree/);
+});

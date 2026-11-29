@@ -2,6 +2,9 @@
 // Both advancedsearch and metadata send CORS headers, so this runs in any browser.
 
 const IA = 'https://archive.org';
+// Music on the Archive is filed under two media types: "audio" for most of it,
+// and "etree" for the Live Music Archive (including the Grateful Dead).
+export const MUSIC = '(mediatype:audio OR mediatype:etree)';
 const AUDIO_FORMATS = ['VBR MP3', 'MP3', '128Kbps MP3', '64Kbps MP3', 'Ogg Vorbis'];
 const SEARCH_FIELDS = ['identifier', 'title', 'creator', 'year', 'date', 'downloads', 'collection', 'subject'];
 
