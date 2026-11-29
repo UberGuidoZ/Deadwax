@@ -46,15 +46,25 @@ Drop the folder on GitHub Pages, Cloudflare Pages, Netlify or any static host. T
 | --- | --- |
 | `js/api.js` | Calls the Archive's `advancedsearch.php` and `metadata/{id}` APIs (both allow cross-origin requests), picks one playable MP3/Ogg rendition per record, and parses track lengths. |
 | `js/schedule.js` | Station definitions and the radio clock. |
+| `data/stations/` | Saved station files: each station's records and track lengths. Built by `scripts/build-stations.mjs`. |
 | `js/player.js` | The single `<audio>` element, record vs. radio mode, resume and Media Session. |
 | `js/store.js` | Crate and history in `localStorage`. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Make Deadwax installable and let it open offline. `sw.js` always fetches the newest site files first, and never stores anything from archive.org. |
 | `.github/workflows/test.yml` | Runs the tests on every push, read-only. |
 | `js/app.js` | Hash router and the views. |
 
-**The radio clock.** Time is cut into one-hour blocks counted from 1 Jan 2026 UTC. Each station's pool is its 250 most-downloaded records, sorted by identifier. Within a block, record *k* is `pool[hash(station, block, k) % pool.length]`, and the station walks those records' tracks in order, using the lengths the Archive lists. Finding "now" means walking from the top of the hour until the current track. Every browser runs the same arithmetic on the same data, so they agree without a server. If the Archive's download rankings shift a station's pool, listeners who loaded the pool at different times can briefly drift apart until they reload.
+**The radio clock.** Time is cut into one-hour blocks counted from 1 Jan 2026 UTC. Each station has a fixed list of records, sorted by identifier. Within a block, record *k* is `list[hash(station, block, k) % list.length]`, and the station walks those records' tracks in order, using the lengths the Archive lists. Finding "now" means walking from the top of the hour until the current track. Every browser runs the same arithmetic on the same list, so they agree without a server.
 
-**Adding a station.** Add an entry to `curated` in `js/schedule.js` with an `id`, `name`, `blurb` and an Archive search query `q`.
+**Station files.** Each station's list lives in `data/stations/<id>.json`: its 150 most-played records with their track lengths. Tuning in is one download, and every listener has exactly the same list until you rebuild. If a station has no file, it falls back to asking the Archive live (slower, and listeners can drift apart if download rankings shift).
+
+To rebuild, either:
+
+- **On GitHub:** Actions tab → **Build radio stations** → **Run workflow**. When it finishes, download **station-files** from the bottom of the run's page, unzip it, and upload the files to `data/stations/`. The workflow only reads the repo; it never commits anything.
+- **On your computer:** `npm run stations` (or `npm run stations -- shellac delta` for just those stations). Then commit `data/stations/`.
+
+Monthly is plenty. Rebuilding changes what each station plays from then on.
+
+**Adding a station.** Add an entry to `curated` in `js/schedule.js` with an `id`, `name`, `blurb` and an Archive search query `q`, then build its file (`npm run stations -- <id>` or the Action with that id).
 
 ## Rights
 

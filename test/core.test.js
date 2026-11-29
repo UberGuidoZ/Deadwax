@@ -8,6 +8,7 @@ const ids = Array.from({ length: 30 }, (_, i) => `rec${String(i).padStart(2, '0'
 let calls = 0;
 api.setFetcher(async url => {
   calls++;
+  if (String(url).includes('/data/stations/')) return { ok: false, status: 404 };   // no saved files: live fallback
   const json = url.includes('advancedsearch')
     ? { response: { numFound: ids.length, docs: ids.map(identifier => ({ identifier, title: identifier })) } }
     : (() => {

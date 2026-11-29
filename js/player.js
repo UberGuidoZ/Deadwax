@@ -3,7 +3,7 @@
 //  radio  — the station decides; pausing drops you out, playing rejoins live
 
 import { fileUrl, thumb } from './api.js';
-import { locate } from './schedule.js';
+import { locate, markBroken } from './schedule.js';
 import * as store from './store.js';
 
 const audio = new Audio();
@@ -110,6 +110,7 @@ audio.addEventListener('ended', () => {
 audio.addEventListener('error', () => {
   if (!audio.src) return;
   emit('error', 'That track wouldn’t load from the Archive, skipping ahead.');
+  if (now.mode === 'radio') markBroken(now.item?.id);   // otherwise the station would retry the same record
   setTimeout(() => (now.mode === 'radio' ? playRadio(now.station) : next()), 1200);
 });
 ['play', 'pause', 'waiting', 'playing'].forEach(e => audio.addEventListener(e, () => emit('change', now)));

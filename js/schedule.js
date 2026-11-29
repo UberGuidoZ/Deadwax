@@ -2,13 +2,14 @@
 // same record at the same moment. Each hour is a "block"; inside a block the
 // station walks a deterministic sequence of records drawn from its pool.
 
-import { search, item } from './api.js';
+import { search, item, request } from './api.js';
 
 export const BLOCK_MS = 60 * 60 * 1000;
 export const EPOCH = Date.UTC(2026, 0, 1);
 const DEFAULT_TRACK = 240;   // seconds, when the Archive doesn't list a length
 const POOL_SIZE = 250;
 const MAX_WALK = 120;
+const PREFETCH = 24;          // live fallback: records to request at once
 
 const curated = [
   { id: 'shellac', name: 'Shellac Hour', blurb: 'Sides from the Great 78 Project, crackle and all.', q: 'collection:georgeblood' },
@@ -48,23 +49,68 @@ export function hash(str) {
   return h >>> 0;
 }
 
-const pools = new Map();
-export async function pool(station) {
-  if (station.ids) return station.ids;
-  if (!pools.has(station.id)) {
-    const job = search(`(${station.q}) AND mediatype:audio`, { rows: POOL_SIZE, sort: 'downloads desc' })
-      .then(r => r.docs.map(d => d.id).sort());   // sorted so ranking jitter rarely reorders the pool
-    pools.set(station.id, job);
-    job.catch(() => pools.delete(station.id));
-  }
-  return pools.get(station.id);
+// ---- Where a station's records come from -------------------------------
+// Preferred: a saved station file (data/stations/<id>.json) built by
+// scripts/build-stations.mjs. It lists every record with its track lengths,
+// so tuning in takes one download and every listener has the same list.
+// Fallback, when there is no file yet or it fails to load: ask the Archive
+// live, one record at a time (slower, and the list can drift).
+
+export const SNAPSHOT_VERSION = 1;
+const snapshotUrl = id => new URL(`../data/stations/${encodeURIComponent(id)}.json`, import.meta.url).href;
+
+/** Turn a saved record into the same shape api.item() returns. */
+export function recordFromSnapshot(r) {
+  const tracks = (r.tracks || []).map(([file, length, title, creator], i) => ({
+    id: r.id, file, length: +length || 0,
+    title: title || file.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+    creator: creator || r.creator || '', album: r.title || r.id, track: i + 1,
+  }));
+  return {
+    id: r.id, title: r.title || r.id, creator: r.creator || '', year: r.year || '', date: r.year || '',
+    description: '', collection: [], subject: [], venue: '', label: '', mediatype: 'audio',
+    tracks, duration: tracks.reduce((t, x) => t + x.length, 0),
+  };
 }
 
-async function playable(id) {
+const sources = new Map();
+async function loadSnapshot(station) {
   try {
-    const it = await item(id);
-    return it.tracks.length ? it : null;
+    const res = await request(snapshotUrl(station.id));
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (j?.version !== SNAPSHOT_VERSION || !Array.isArray(j.records) || !j.records.length) return null;
+    const byId = new Map(j.records.map(r => [r.id, recordFromSnapshot(r)]));
+    return { saved: true, built: j.built, ids: [...byId.keys()], get: async id => byId.get(id) || null };
   } catch { return null; }
+}
+function liveSource(station) {
+  const get = async id => { try { return await item(id); } catch { return null; } };
+  if (station.ids) return { saved: false, ids: station.ids, get };
+  return search(`(${station.q}) AND mediatype:audio`, { rows: POOL_SIZE, sort: 'downloads desc' })
+    .then(r => ({ saved: false, ids: r.docs.map(d => d.id).sort(), get }));   // sorted so ranking jitter rarely reorders it
+}
+/** The station's record list and a way to get each record, cached per page load. */
+export function source(station) {
+  if (!sources.has(station.id)) {
+    const job = (station.ids ? Promise.resolve(null) : loadSnapshot(station))
+      .then(snap => snap || liveSource(station));
+    sources.set(station.id, job);
+    job.catch(() => sources.delete(station.id));
+  }
+  return sources.get(station.id);
+}
+export async function pool(station) { return (await source(station)).ids; }
+
+// A record that won't stream (removed from the Archive, say) is skipped for
+// the rest of this visit, so the station moves on instead of retrying it.
+const broken = new Set();
+export function markBroken(id) { if (id) broken.add(id); }
+
+async function playable(src, id) {
+  if (broken.has(id)) return null;
+  const it = await src.get(id);
+  return it && it.tracks.length ? it : null;
 }
 
 export const blockOf = ms => Math.floor((ms - EPOCH) / BLOCK_MS);
@@ -75,13 +121,15 @@ export const blockStart = b => EPOCH + b * BLOCK_MS;
  * stop by returning true. Segments carry absolute start/end times.
  */
 async function walk(station, block, visit) {
-  const ids = await pool(station);
+  const src = await source(station), ids = src.ids;
   if (!ids.length) throw new Error(`${station.name} is off the air: nothing matched.`);
   const start = blockStart(block), end = start + BLOCK_MS;
+  // Without a saved file each record is a lookup; start the hour's likely ones together.
+  if (!src.saved) for (let k = 0; k < PREFETCH; k++) src.get(ids[hash(`${station.id}|${block}|${k}`) % ids.length]);
   let t = start;
   for (let k = 0; k < MAX_WALK && t < end; k++) {
     const id = ids[hash(`${station.id}|${block}|${k}`) % ids.length];
-    const it = await playable(id);
+    const it = await playable(src, id);
     if (!it) continue;
     for (let i = 0; i < it.tracks.length && t < end; i++) {
       const len = (it.tracks[i].length || DEFAULT_TRACK) * 1000;

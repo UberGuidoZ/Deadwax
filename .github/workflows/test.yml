@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 22
       - name: Check every script parses
-        run: for f in js/*.js sw.js; do node --check "$f"; done
+        run: for f in js/*.js sw.js scripts/*.mjs; do node --check "$f"; done
       - name: Check the manifest is valid JSON
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
       - name: Run tests

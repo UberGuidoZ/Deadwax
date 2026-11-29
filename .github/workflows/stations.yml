@@ -1,0 +1,41 @@
+name: Build radio stations
+
+# Builds the saved station files (data/stations/*.json) from the Internet Archive.
+# Start it by hand: Actions tab > "Build radio stations" > Run workflow.
+# When it finishes, download "station-files" from the bottom of the run's page,
+# unzip it, and upload the files to the data/stations folder in the repo.
+#
+# This workflow only reads the repo. It never commits or changes anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      stations:
+        description: "Station ids to build, space-separated (leave empty for all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build station files
+        env:
+          ONLY: ${{ inputs.stations }}
+        run: node scripts/build-stations.mjs $ONLY
+      - name: Offer the files as a download
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-files
+          path: data/stations/
+          if-no-files-found: error
+          retention-days: 14

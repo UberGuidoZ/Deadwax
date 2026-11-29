@@ -7,6 +7,8 @@ const SEARCH_FIELDS = ['identifier', 'title', 'creator', 'year', 'date', 'downlo
 
 let fetcher = (...a) => fetch(...a);
 export function setFetcher(f) { fetcher = f; }
+/** Same network hook the rest of the site uses (tests swap it out). */
+export const request = (...a) => fetcher(...a);
 
 const metaCache = new Map();
 const searchCache = new Map();

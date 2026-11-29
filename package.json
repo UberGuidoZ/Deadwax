@@ -2,5 +2,9 @@
   "name": "deadwax",
   "private": true,
   "type": "module",
-  "scripts": { "start": "npx --yes serve -l 5173 .", "test": "node --test" }
+  "scripts": {
+    "start": "npx --yes serve -l 5173 .",
+    "test": "node --test",
+    "stations": "node scripts/build-stations.mjs"
+  }
 }
