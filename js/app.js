@@ -548,10 +548,20 @@ function drawMenu() {
       `<button role="menuitemradio" aria-checked="${String(v) === String(sleepChoice)}" data-sleep="${v}">${label}</button>`).join('')}</div>
     ${n.mode === 'record' ? `<hr><button role="menuitemcheckbox" aria-checked="${!!store.get('autoplay')}" data-act="auto">Keep playing when a record ends</button>` : ''}`;
 }
+// Open the menu just above the ⋯ button, kept on screen, with its pointer on the button.
+function placeMenu() {
+  const b = moreBtn.getBoundingClientRect(), w = menu.offsetWidth, gap = 12;
+  const center = b.left + b.width / 2;
+  const left = Math.min(Math.max(center - w / 2, gap), window.innerWidth - w - gap);
+  menu.style.left = `${left}px`;
+  menu.style.right = 'auto';
+  menu.style.setProperty('--point', `${center - left}px`);
+}
 function openMenu() {
-  drawMenu(); menu.hidden = false; moreBtn.setAttribute('aria-expanded', 'true');
+  drawMenu(); menu.hidden = false; placeMenu(); moreBtn.setAttribute('aria-expanded', 'true');
   menu.querySelector('button')?.focus();
 }
+window.addEventListener('resize', () => { if (!menu.hidden) placeMenu(); });
 function closeMenu(refocus) {
   if (menu.hidden) return;
   menu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false');
