@@ -2,7 +2,7 @@
 
 Records from the Internet Archive's back room. Deadwax is a browser, player and radio for the Archive's free music: Great 78 Project shellac, Live Music Archive tapes, the Grateful Dead vault and netlabel releases.
 
-Inspired by [Orphaned Films](https://github.com/amponce/archive-movie-browser), which does the same for public-domain film.
+Live and always up to date at [Deadwax.stream](https://deadwax.stream). Project inspired by [Orphaned Films](https://github.com/amponce/archive-movie-browser), which does the same for public-domain film.
 
 ## Author
 
