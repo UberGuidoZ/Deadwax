@@ -23,6 +23,7 @@ function load(it, index, time) {
   const tr = it.tracks[index];
   now.item = it; now.index = index;
   pendingSeek = time || 0;
+  failedSrc = '';
   audio.src = fileUrl(it.id, tr.file);
   setMediaSession(it, tr);
   return start();
@@ -30,7 +31,10 @@ function load(it, index, time) {
 
 async function start() {
   try { await audio.play(); }
-  catch (e) { if (e.name === 'NotAllowedError') emit('blocked'); else if (e.name !== 'AbortError') emit('error', e.message); }
+  catch (e) {
+    if (e.name === 'NotAllowedError' && !document.hidden) emit('blocked');
+    else if (e.name !== 'AbortError') trackFailed();
+  }
   emit('change', now);
 }
 
@@ -41,10 +45,13 @@ export function playItem(it, index = 0, time = 0) {
   return load(it, Math.min(index, it.tracks.length - 1), time);
 }
 
+// Tuning in (a click, or rejoining after a pause). Switching stations goes
+// quiet while the new one is found; staying on the same one doesn't.
 export async function playRadio(station) {
   const mine = ++token;
+  const switching = now.mode !== 'radio' || now.station?.id !== station.id;
   Object.assign(now, { mode: 'radio', station, loading: true });
-  audio.pause();
+  if (switching || !isPlaying()) audio.pause();
   emit('change', now);
   try {
     const seg = await locate(station);
@@ -59,6 +66,25 @@ export async function playRadio(station) {
   }
 }
 
+// The station moving on by itself (a track ended, or the hour turned).
+// Important on Android: never pause here. Audio paused while the screen is
+// locked counts as finished, and the phone may refuse to load the next track.
+let advancing = false;
+async function advanceRadio() {
+  if (advancing || now.mode !== 'radio' || !now.station) return;
+  advancing = true;
+  const mine = ++token;
+  setPlaybackState('playing');               // keep the lock screen showing "playing" through the switch
+  try {
+    const seg = await locate(now.station);
+    if (mine !== token) return;
+    now.seg = seg;
+    await load(seg.item, seg.index, seg.offset);
+  } catch (e) {
+    if (mine === token) { emit('error', e.message); emit('change', now); }
+  } finally { advancing = false; }
+}
+
 export function toggle() {
   if (!now.item && !now.station) return;
   if (now.mode === 'radio') {
@@ -70,7 +96,7 @@ export function toggle() {
 }
 
 export function next() {
-  if (now.mode === 'radio') return playRadio(now.station);
+  if (now.mode === 'radio') return advanceRadio();
   if (now.item && now.index < now.item.tracks.length - 1) return load(now.item, now.index + 1, 0);
   saveProgress(true); emit('ended', now);
 }
@@ -128,22 +154,52 @@ function goToSleep() {
 
 audio.addEventListener('timeupdate', () => {
   saveProgress(false);
-  if (now.mode === 'radio' && now.seg && Date.now() >= now.seg.end) {
+  if (now.mode === 'radio' && now.seg && Date.now() >= now.seg.end && !advancing) {
     if (stopAfterTrack) return goToSleep();
-    playRadio(now.station);
+    advanceRadio();
   }
   emit('time', { t: audio.currentTime, d: audio.duration });
 });
 audio.addEventListener('ended', () => {
   if (stopAfterTrack) return goToSleep();
-  if (now.mode === 'radio') playRadio(now.station); else next();
+  if (now.mode === 'radio') advanceRadio(); else next();
 });
-audio.addEventListener('error', () => {
-  if (!audio.src) return;
+
+// ---- When a track won't load ----------------------------------------------
+// The play() call and the audio element can both report the same failure, so
+// it's handled once per track. With the screen on, the track is skipped. With
+// the screen locked the file is probably fine and the phone is just holding
+// back, so try once more, then pick up again as soon as the screen comes on.
+let failedSrc = '', retriedWhileHidden = false, resumeWhenVisible = false;
+function trackFailed() {
+  const src = audio.src;
+  if (!src || failedSrc === src) return;
+  failedSrc = src;
+  if (document.hidden) {
+    if (!retriedWhileHidden) {
+      retriedWhileHidden = true;
+      setTimeout(() => { failedSrc = ''; audio.load(); start(); }, 4000);
+    } else resumeWhenVisible = true;
+    return;
+  }
   emit('error', 'That track wouldn’t load from the Archive, skipping ahead.');
   if (now.mode === 'radio') markBroken(now.item?.id);   // otherwise the station would retry the same record
-  setTimeout(() => (now.mode === 'radio' ? playRadio(now.station) : next()), 1200);
+  setTimeout(() => (now.mode === 'radio' ? advanceRadio() : next()), 1200);
+}
+audio.addEventListener('error', trackFailed);
+audio.addEventListener('playing', () => { retriedWhileHidden = false; resumeWhenVisible = false; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !resumeWhenVisible) return;
+  resumeWhenVisible = false; retriedWhileHidden = false;
+  if (now.mode === 'radio') playRadio(now.station);      // rejoins live
+  else if (now.item) load(now.item, now.index, audio.currentTime || 0);
 });
+
+function setPlaybackState(state) {
+  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = state; } catch { /* older browsers */ }
+}
+audio.addEventListener('playing', () => setPlaybackState('playing'));
+audio.addEventListener('pause', () => { if (!advancing) setPlaybackState('paused'); });
 ['play', 'pause', 'waiting', 'playing'].forEach(e => audio.addEventListener(e, () => emit('change', now)));
 window.addEventListener('pagehide', () => saveProgress(true));
 
