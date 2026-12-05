@@ -6,15 +6,18 @@
 //
 // Each file lists a station's records and their track lengths, so the radio
 // can work out what's on with one download, and every listener gets the same
-// list. Run it again whenever you want fresh picks (monthly is plenty).
+// list. Each month a station plays 150 records picked from its 300 most-played,
+// a different set every month. The picks come from the station and the month,
+// so rebuilding within the same month gives the same list.
 // Needs Node 20+ and a connection to archive.org.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as api from '../js/api.js';
-import { STATIONS, SNAPSHOT_VERSION, BLOCK_MS, DEFAULT_TRACK, findRecords } from '../js/schedule.js';
+import { STATIONS, SNAPSHOT_VERSION, BLOCK_MS, DEFAULT_TRACK, stationParts, hash } from '../js/schedule.js';
 
-const POOL = 150;          // most-played records to keep per station
+const POOL = 150;          // records each station plays in a month
+const CANDIDATES = 300;    // ...picked from this many of its most-played
 const AT_ONCE = 4;         // polite: requests to the Archive in flight at a time
 const MIN_RECORDS = 10;    // fewer than this means something went wrong; keep the old file
 
@@ -65,19 +68,42 @@ export function slim(it) {
   };
 }
 
-export async function buildStation(station, { log = () => {} } = {}) {
-  const ids = await withRetry(() => findRecords(station, POOL));
-  let failed = 0;
-  const items = await mapLimit(ids, AT_ONCE, async id => {
-    try { return await withRetry(() => api.item(id)); }
-    catch { failed++; return null; }
-  });
-  const records = items
-    .filter(it => it && it.tracks.length && !api.isSpam(it))
-    .map(slim)
+/** "2026-12": each calendar month (UTC) gets its own picks. */
+export const monthKey = (d = new Date()) => d.toISOString().slice(0, 7);
+
+/** A fixed shuffle: the same ids and seed always give the same order. */
+export function shuffled(ids, seed) {
+  return [...ids].sort((a, b) => hash(`${seed}|${a}`) - hash(`${seed}|${b}`) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+export async function buildStation(station, { log = () => {}, month = monthKey() } = {}) {
+  const parts = stationParts(station);
+  const per = Math.ceil(CANDIDATES / parts.length), want = Math.ceil(POOL / parts.length);
+  const picked = [], seen = new Set();
+  let failed = 0, candidates = 0;
+  for (const q of parts) {   // a station with several parts takes an equal share from each
+    const found = await withRetry(() => api.search(`(${q}) AND ${api.MUSIC}`, { rows: per, sort: 'downloads desc' }));
+    const order = shuffled(found.docs.map(d => d.id).filter(id => !seen.has(id)), `${station.id}|${month}|${q}`);
+    candidates += order.length;
+    // Walk the shuffled list, skipping records with nothing to play, until this part's share is full.
+    let got = 0;
+    for (let i = 0; got < want && i < order.length;) {
+      const batch = order.slice(i, i + (want - got) + 5);
+      i += batch.length;
+      const items = await mapLimit(batch, AT_ONCE, async id => {
+        try { return await withRetry(() => api.item(id)); }
+        catch { failed++; return null; }
+      });
+      for (const it of items) {
+        if (got >= want || !it || !it.tracks.length || api.isSpam(it) || seen.has(it.id)) continue;
+        seen.add(it.id); picked.push(it); got++;
+      }
+    }
+  }
+  const records = picked.map(slim)
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));   // fixed order: the schedule depends on it
-  log(`${station.id.padEnd(10)} ${String(records.length).padStart(3)} records, ${records.reduce((n, r) => n + r.tracks.length, 0)} tracks${failed ? ` (${failed} wouldn't load)` : ''}`);
-  return { version: SNAPSHOT_VERSION, station: station.id, name: station.name, built: new Date().toISOString().slice(0, 10), records };
+  log(`${station.id.padEnd(10)} ${String(records.length).padStart(3)} records from ${candidates} candidates, ${records.reduce((n, r) => n + r.tracks.length, 0)} tracks${failed ? ` (${failed} wouldn't load)` : ''}`);
+  return { version: SNAPSHOT_VERSION, station: station.id, name: station.name, built: new Date().toISOString().slice(0, 10), month, records };
 }
 
 export async function buildAll({ outDir, only = [], log = console.log } = {}) {
@@ -104,7 +130,7 @@ export async function buildAll({ outDir, only = [], log = console.log } = {}) {
   for (const s of STATIONS) {
     try {
       const j = JSON.parse(await readFile(new URL(`${s.id}.json`, outDir), 'utf8'));
-      summary.stations[s.id] = { built: j.built, records: j.records.length, tracks: j.records.reduce((n, r) => n + r.tracks.length, 0) };
+      summary.stations[s.id] = { built: j.built, month: j.month, records: j.records.length, tracks: j.records.reduce((n, r) => n + r.tracks.length, 0) };
     } catch { summary.stations[s.id] = null; }
   }
   await writeFile(new URL('index.json', outDir), JSON.stringify(summary, null, 2) + '\n');
