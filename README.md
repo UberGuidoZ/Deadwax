@@ -13,7 +13,7 @@ UberGuidoZ (https://github.com/UberGuidoZ)
 - **Tonight's record.** A daily pick that everyone sees on the same day. Each weekday digs in a different crate: 78s on Sunday, live tapes on Monday, a Dead show on Friday.
 - **On this day.** Live shows from the Live Music Archive recorded on today's date in past years.
 - **Surprise me.** One click plays a random record from the 78s, live tapes or netlabels.
-- **Radio.** 11 curated stations plus 6 decade stations (1900s–1950s on 78). Every station runs a fixed schedule, so anyone tuned in hears the same record at the same moment. Pausing drops you out; pressing play rejoins live. The Radio link reopens the station you last listened to. Each station has a "coming up" guide and an `.m3u` export for VLC or Kodi.
+- **Radio.** 18 stations: 11 curated, 6 decades (1900s–1950s on 78), and Country Mile, which mixes country 78s, live bluegrass and Americana, and netlabel country. Every station runs a fixed schedule, so anyone tuned in hears the same record at the same moment. Pausing drops you out; pressing play rejoins live. The Radio link reopens the station you last listened to. Each station has a "coming up" guide and an `.m3u` export for VLC or Kodi.
 - **Browse and search.** Filter by collection, decade and genre; sort by most played, oldest, newest or title; grid or list. Type-ahead search, and you can paste any archive.org link to jump straight to that record.
 - **Record pages.** Tracklist, venue, label, license, notes and tags, plus "More like this" from the same artist or subject.
 - **Player.** One persistent bar, lock-screen controls (Media Session), and it resumes where you stopped. "Keep listening" shows your unfinished records on the front page. Space plays and pauses; ← and → jump 10 seconds; screen readers hear each new track as it starts. When a record ends, Deadwax keeps playing: the next record in your crate, or something like it. The player's ⋯ menu has a share link, a sleep timer (end of track, 15, 30 or 60 minutes, with a short fade) and the keep-playing switch.
@@ -67,7 +67,7 @@ You can also build on your own computer with `npm run stations` (or `npm run sta
 
 Rebuilding changes what each station plays from then on.
 
-**Adding a station.** Add an entry to `curated` in `js/schedule.js` with an `id`, `name`, `blurb` and an Archive search query `q`, then build its file (`npm run stations -- <id>` or the Action with that id).
+**Adding a station.** Add an entry to `later` in `js/schedule.js` (so existing stations keep their frequencies) with an `id`, `name`, `blurb` and an Archive search query `q`, or `parts`, a list of searches that each supply an equal share of records, then build its file (`npm run stations -- <id>` or the Action with that id).
 
 ## Rights
 

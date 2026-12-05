@@ -13,6 +13,7 @@ const PREFETCH = 24;          // live fallback: records to request at once
 
 // Shown on a station's page, under its description.
 const NOTE_78 = 'Drawn from 78s of the era, so the odd spoken-word record (a language lesson, a speech, a recitation) can come up between songs.';
+const NOTE_COUNTRY = 'Mixes three sources: country 78s from 1940 to 1959, live tapes from the Live Music Archive, and netlabel releases. A live set can fill most of an hour, and the odd spoken-word 78 can turn up.';
 export const NOTE_COMMUNITY = 'Community uploads marked with a Creative Commons license. Each license is set by whoever uploaded it, and the files are hosted by the Internet Archive; nobody reviews them first, so this may include anything.';
 
 const curated = [
@@ -36,7 +37,18 @@ const decades = [1900, 1910, 1920, 1930, 1940, 1950].map(d => ({
   q: `collection:78rpm AND year:[${d} TO ${d + 9}]`,
 }));
 
-export const STATIONS = [...curated, ...decades].map((s, i) => ({
+// Added after the decade stations so every existing station keeps its frequency.
+// A station with "parts" takes an equal share of records from each search.
+const later = [
+  { id: 'country', name: 'Country Mile', blurb: 'Postwar country 78s, live bluegrass and Americana, and netlabel country, mixed together.', note: NOTE_COUNTRY,
+    parts: [
+      'collection:78rpm AND subject:country AND year:[1940 TO 1959]',
+      'collection:etree AND subject:(country OR bluegrass OR americana OR "alt-country")',
+      'collection:netlabels AND subject:(country OR bluegrass OR americana)',
+    ] },
+];
+
+export const STATIONS = [...curated, ...decades, ...later].map((s, i) => ({
   ...s, freq: (87.9 + i * 0.8).toFixed(1),
 }));
 
@@ -89,11 +101,19 @@ async function loadSnapshot(station) {
     return { saved: true, built: j.built, ids: [...byId.keys()], get: async id => byId.get(id) || null };
   } catch { return null; }
 }
+/** A station's most-played records: one search, or an equal share from each of its parts. */
+export const stationParts = station => station.parts || [station.q];
+export async function findRecords(station, total) {
+  const parts = stationParts(station), each = Math.ceil(total / parts.length);
+  const found = await Promise.all(parts.map(q => search(`(${q}) AND ${MUSIC}`, { rows: each, sort: 'downloads desc' })));
+  return [...new Set(found.flatMap(r => r.docs.map(d => d.id)))];
+}
+
 function liveSource(station) {
   const get = async id => { try { return await item(id); } catch { return null; } };
   if (station.ids) return { saved: false, ids: station.ids, get };
-  return search(`(${station.q}) AND ${MUSIC}`, { rows: POOL_SIZE, sort: 'downloads desc' })
-    .then(r => ({ saved: false, ids: r.docs.map(d => d.id).sort(), get }));   // sorted so ranking jitter rarely reorders it
+  return findRecords(station, POOL_SIZE)
+    .then(ids => ({ saved: false, ids: ids.sort(), get }));   // sorted so ranking jitter rarely reorders it
 }
 /** The station's record list and a way to get each record, cached per page load. */
 export function source(station) {

@@ -12,7 +12,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as api from '../js/api.js';
-import { STATIONS, SNAPSHOT_VERSION, BLOCK_MS, DEFAULT_TRACK } from '../js/schedule.js';
+import { STATIONS, SNAPSHOT_VERSION, BLOCK_MS, DEFAULT_TRACK, findRecords } from '../js/schedule.js';
 
 const POOL = 150;          // most-played records to keep per station
 const AT_ONCE = 4;         // polite: requests to the Archive in flight at a time
@@ -66,8 +66,7 @@ export function slim(it) {
 }
 
 export async function buildStation(station, { log = () => {} } = {}) {
-  const found = await withRetry(() => api.search(`(${station.q}) AND ${api.MUSIC}`, { rows: POOL, sort: 'downloads desc' }));
-  const ids = found.docs.map(d => d.id);
+  const ids = await withRetry(() => findRecords(station, POOL));
   let failed = 0;
   const items = await mapLimit(ids, AT_ONCE, async id => {
     try { return await withRetry(() => api.item(id)); }
