@@ -1,91 +1,96 @@
 {
   "version": 1,
-  "built": "2026-12-02T02:32:56.355Z",
+  "built": "2026-12-05T07:24:30.123Z",
   "stations": {
     "shellac": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 486
     },
     "jazz-age": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 149,
-      "tracks": 1275
+      "tracks": 1262
     },
     "delta": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 417
     },
     "hillbilly": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 553
     },
     "parlor": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 525
     },
     "tapers": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 1681
     },
     "dead-air": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 1473
     },
     "netlabel": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 143,
       "tracks": 1257
     },
     "drift": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 143,
       "tracks": 1460
     },
     "circuit": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 140,
       "tracks": 1472
     },
     "open-mic": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 149,
-      "tracks": 1070
+      "tracks": 1097
     },
     "1900s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 136,
-      "tracks": 264
+      "tracks": 255
     },
     "1910s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 129,
       "tracks": 187
     },
     "1920s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 141,
       "tracks": 1030
     },
     "1930s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 766
     },
     "1940s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 855
     },
     "1950s": {
-      "built": "2026-12-02",
+      "built": "2026-12-05",
       "records": 150,
       "tracks": 333
+    },
+    "country": {
+      "built": "2026-12-05",
+      "records": 146,
+      "tracks": 1208
     }
   }
 }
