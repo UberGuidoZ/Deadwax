@@ -1,96 +1,114 @@
 {
   "version": 1,
-  "built": "2026-12-05T07:24:30.123Z",
+  "built": "2026-12-05T07:53:10.575Z",
   "stations": {
     "shellac": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 486
+      "tracks": 606
     },
     "jazz-age": {
       "built": "2026-12-05",
-      "records": 149,
-      "tracks": 1262
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1123
     },
     "delta": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 417
+      "tracks": 315
     },
     "hillbilly": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 553
+      "tracks": 389
     },
     "parlor": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 525
+      "tracks": 351
     },
     "tapers": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 1681
+      "tracks": 1695
     },
     "dead-air": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 1473
+      "tracks": 1476
     },
     "netlabel": {
       "built": "2026-12-05",
-      "records": 143,
-      "tracks": 1257
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1428
     },
     "drift": {
       "built": "2026-12-05",
-      "records": 143,
-      "tracks": 1460
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1456
     },
     "circuit": {
       "built": "2026-12-05",
-      "records": 140,
-      "tracks": 1472
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1679
     },
     "open-mic": {
       "built": "2026-12-05",
-      "records": 149,
-      "tracks": 1097
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1106
     },
     "1900s": {
       "built": "2026-12-05",
-      "records": 136,
-      "tracks": 255
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 329
     },
     "1910s": {
       "built": "2026-12-05",
-      "records": 129,
-      "tracks": 187
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 196
     },
     "1920s": {
       "built": "2026-12-05",
-      "records": 141,
-      "tracks": 1030
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 806
     },
     "1930s": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 766
+      "tracks": 672
     },
     "1940s": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 855
+      "tracks": 735
     },
     "1950s": {
       "built": "2026-12-05",
+      "month": "2026-12",
       "records": 150,
-      "tracks": 333
+      "tracks": 265
     },
     "country": {
       "built": "2026-12-05",
-      "records": 146,
-      "tracks": 1208
+      "month": "2026-12",
+      "records": 150,
+      "tracks": 1197
     }
   }
 }
